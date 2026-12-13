@@ -4143,6 +4143,7 @@ public partial class MainWindow : Window
         TtsHttpModelBox.Text = _db.GetSetting("tts_http_model") ?? "";
         TtsHttpVoiceBox.Text = _db.GetSetting("tts_http_voice") ?? "";
         TtsCliCommandBox.Text = _db.GetSetting("tts_cli_command") ?? "";
+        LoadCachedCliVoices();
 
         // 语速
         var rate = Math.Clamp(_tts.Speed, 0.5, 2.0);
@@ -4489,10 +4490,14 @@ public partial class MainWindow : Window
                 return;
             }
 
+            // 存下來，下次開程式直接有清單，不用再問一次
+            _db.SetSetting("tts_cli_voices", string.Join("\n", voices));
+
             _loadingTts = true;
             TtsCliVoiceBox.ItemsSource = voices;
             var current = CurrentCliVoice(template);
-            TtsCliVoiceBox.SelectedIndex = Math.Max(0, voices.IndexOf(current ?? ""));
+            var index = current is null ? -1 : voices.IndexOf(current);
+            TtsCliVoiceBox.SelectedIndex = index >= 0 ? index : 0;
             _loadingTts = false;
 
             TtsFetchHint.Text = string.Format(Loc.Instance.T("TtsVoicesFound"), voices.Count);
@@ -4503,6 +4508,45 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// 把上次抓到的音色清單填回下拉。快取是空的就保持空白，
+    /// 使用者按「取得音色清单」才會去跑一次。
+    /// </summary>
+    private void LoadCachedCliVoices()
+    {
+        if (TtsCliVoiceBox is null)
+        {
+            return;
+        }
+
+        var cached = _db.GetSetting("tts_cli_voices");
+        if (string.IsNullOrWhiteSpace(cached))
+        {
+            return;
+        }
+
+        var voices = cached
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Trim())
+            .Where(x => x.Length > 0)
+            .ToList();
+
+        if (voices.Count == 0)
+        {
+            return;
+        }
+
+        var wasLoading = _loadingTts;
+        _loadingTts = true;
+
+        TtsCliVoiceBox.ItemsSource = voices;
+
+        var current = CurrentCliVoice(TtsCliCommandBox?.Text ?? "");
+        var index = current is null ? -1 : voices.IndexOf(current);
+        TtsCliVoiceBox.SelectedIndex = index >= 0 ? index : 0;
+
+        _loadingTts = wasLoading;
+    }
     /// <summary>選了音色就把模板裡的 --voice 換掉；沒有這個參數就補在命令後面。</summary>
     private void TtsCliVoice_Changed(object sender, SelectionChangedEventArgs e)
     {
