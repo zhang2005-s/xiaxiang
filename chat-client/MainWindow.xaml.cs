@@ -2296,6 +2296,9 @@ public partial class MainWindow : Window
             .Select(m => (m.Role, m.Text))
             .ToList();
 
+        // 有内容即将被挤出上下文时，先把它压进记忆再发
+        await ComposeBeforeTruncationAsync();
+
         // 提示词组装搬进 ChatEngine 了：世界书命中、记忆挑选、预算切分都在那边，
         // 这里只负责把结果送去 UI。
         var turns = _engine.BuildTurns(_card, _settings, _chatId, history);
@@ -3834,6 +3837,77 @@ public partial class MainWindow : Window
     /// 真正去要记忆。回传 false 表示用户取消或失败（提示已经给过了）。
     /// silent = true 时不确认、不弹窗，用于自动整理。
     /// </summary>
+    /// <summary>至少攒够这么多条「会被挤出、且还没整理」的消息才先整理，免得每轮都多一次调用。</summary>
+    private const int TruncateComposeMinimum = 4;
+
+    /// <summary>每次最多整理多少条；剩下的留到下一轮，免得发送前卡太久。</summary>
+    private const int TruncateComposeBatch = 40;
+
+    /// <summary>整理最多等这么久，超时就照常发送（宁可这次没整理，也别把发送堵死）。</summary>
+    private static readonly TimeSpan TruncateComposeTimeout = TimeSpan.FromSeconds(45);
+
+    /// <summary>
+    /// 发送前先看一眼：这一轮会把哪几条历史挤出上下文。
+    /// 如果被挤出的那几条还没进记忆，就先整理——否则它们既不在提示词里，也不在记忆里，
+    /// 用户会觉得「刚聊过的事角色不认」。
+    /// </summary>
+    private async Task ComposeBeforeTruncationAsync()
+    {
+        if (_card is null || _busy || string.IsNullOrEmpty(_chatId) || !_memoryRunner.AutoEnabled)
+        {
+            return;
+        }
+
+        var history = _messages
+            .Where(m => m.Role != MessageRole.System)
+            .Select(m => (m.Role, m.Text))
+            .ToList();
+
+        var dropped = _engine.CountDropped(_card, _settings, _chatId, history);
+        if (dropped <= 0)
+        {
+            return;
+        }
+
+        // 被挤掉的那一段里，有多少还没整理过
+        var all = _messages.Where(m => m.Role != MessageRole.System).ToList();
+        var start = _memoryRunner.ResolveStartIndex(_chatId, all.Select(m => (m.Id, m.Role, m.Text)).ToList());
+        var pending = dropped - start;
+        if (pending < TruncateComposeMinimum)
+        {
+            return;
+        }
+
+        // 只整理「最旧的那一小段」：一次几十条就够，其余留给下一轮
+        var slice = all.Skip(start).Take(Math.Min(pending, TruncateComposeBatch)).ToList();
+        var sourceId = slice[^1].Id;
+        var lines = slice.Select(m => (m.Role, m.Text)).ToList();
+
+        MemoryHintText.Text = Loc.Instance.T("MemoryComposing");
+
+        using var cts = new CancellationTokenSource(TruncateComposeTimeout);
+
+        try
+        {
+            var dual = _memoryRunner.DualBrainEnabled;
+            var result = await _memoryRunner.RunAsync(
+                _llm, _card, _chatId, _settings.PersonaName, lines, _settings, sourceId, dual, cts.Token);
+
+            if (result.Error is not null || (result.Added == 0 && result.Skipped == 0))
+            {
+                return;
+            }
+
+            // 标记只推进到这一批的末尾，下一轮接着往下整理
+            _memoryRunner.MarkComposed(_chatId, start + slice.Count, sourceId);
+            LoadMemories();
+        }
+        catch
+        {
+            // 整理失败或超时不该拖垮这一轮对话，照常发送
+        }
+    }
+
     private async Task<bool> ComposeMemoryCore(bool silent = false)
     {
         if (_card is null || _busy)

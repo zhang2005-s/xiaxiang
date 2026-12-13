@@ -102,6 +102,39 @@ public sealed class ChatEngine
         string chatId,
         IReadOnlyList<(MessageRole Role, string Text)> history)
     {
+        var ctx = AssembleContext(card, settings, chatId, history);
+        LastDroppedHistory = ctx.Dropped;
+
+        return ctx.Turns;
+    }
+
+    /// <summary>
+    /// 这一轮会挤掉几条历史（送出去之前才能知道的那部分）。
+    /// 用来判断「有没有内容会在被挤出上下文之前还没进记忆」。
+    /// </summary>
+    public int CountDropped(
+        CharacterRecord card,
+        GenSettings settings,
+        string chatId,
+        IReadOnlyList<(MessageRole Role, string Text)> history)
+    {
+        return AssembleContext(card, settings, chatId, history).Dropped;
+    }
+
+    /// <summary>最近一次组装被挤出窗口的历史条数。</summary>
+    public int LastDroppedHistory { get; private set; }
+
+    private sealed record Assembled(
+        List<ChatTurn> Turns,
+        int Dropped);
+
+    /// <summary>世界书、记忆、预算切分都在这里，BuildTurns 和 CountDropped 共用。</summary>
+    private Assembled AssembleContext(
+        CharacterRecord card,
+        GenSettings settings,
+        string chatId,
+        IReadOnlyList<(MessageRole Role, string Text)> history)
+    {
         var ratio = TokenBudget.GetRatio(_db);
         var available = TokenBudget.AvailableChars(settings.ContextLength, ratio);
         var worldCap = TokenBudget.WorldCap(available);
@@ -117,13 +150,20 @@ public sealed class ChatEngine
         LastWorldChars = world.TotalChars;
         LastMemoryChars = memoryBlock.Length;
 
-        return PromptBuilder.Build(
+        // 和真正组装用的是同一份系统提示词，所以「挤出几条」算得准
+        var system = PromptBuilder.ComposeSystem(
+            card, settings, world.System, world.Character, memoryBlock);
+        var start = PromptBuilder.PickStartIndex(system, history, settings.ContextLength, ratio);
+
+        var turns = PromptBuilder.Build(
             card, settings, history, settings.ContextLength,
             worldSystem: world.System,
             worldCharacter: world.Character,
             worldChat: world.Chat,
             memory: memoryBlock,
             charsPerToken: ratio);
+
+        return new Assembled(turns, start);
     }
 
     /// <summary>把组装好的 messages 包成一次请求。</summary>

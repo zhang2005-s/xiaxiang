@@ -25,6 +25,52 @@ public static class PromptBuilder
         string memory = "",
         double charsPerToken = 1.2)
     {
+        var system = ComposeSystem(card, settings, worldSystem, worldCharacter, memory);
+        var start = PickStartIndex(system, history, contextTokens, charsPerToken);
+
+        var turns = new List<ChatTurn>
+        {
+            new("system", system)
+        };
+
+        var picked = new List<string>();
+        for (var i = start; i < history.Count; i++)
+        {
+            picked.Add(history[i].Text);
+        }
+
+        // 被裁掉的话，至少保留最后一条
+        if (picked.Count == 0 && history.Count > 0)
+        {
+            picked.Add(history[^1].Text);
+            start = history.Count - 1;
+        }
+        for (var i = 0; i < picked.Count; i++)
+        {
+            var role = history[start + i].Role == MessageRole.User ? "user" : "assistant";
+            turns.Add(new ChatTurn(role, picked[i]));
+        }
+
+        // 对话级：压在最后一条消息之后，作为强制指令
+        if (!string.IsNullOrWhiteSpace(worldChat))
+        {
+            turns.Add(new ChatTurn("system", worldChat));
+        }
+
+        return MergeAdjacentSameRole(turns);
+    }
+
+    /// <summary>
+    /// 拼系统提示词：角色卡 + 记忆 + 世界书。
+    /// 抽出来是为了让「这次会挤出几条」的估算和真正组装用的是同一份文字。
+    /// </summary>
+    public static string ComposeSystem(
+        CharacterRecord card,
+        GenSettings settings,
+        string worldSystem = "",
+        string worldCharacter = "",
+        string memory = "")
+    {
         var system = BuildSystemPrompt(card, settings);
 
         // 系统级：压在角色卡之前，作为世界观背景
@@ -45,13 +91,27 @@ public static class PromptBuilder
         {
             system += "\n" + worldCharacter + "\n";
         }
-        var turns = new List<ChatTurn>
+
+        return system;
+    }
+
+    /// <summary>
+    /// 按预算从最新往回取，回传「从第几条开始」。
+    /// 传回的是索引，等于「前面有这么多条会被挤掉」。
+    /// </summary>
+    public static int PickStartIndex(
+        string system,
+        IReadOnlyList<(MessageRole Role, string Text)> history,
+        int contextTokens,
+        double charsPerToken = 1.2)
+    {
+        if (history.Count == 0)
         {
-            new("system", system)
-        };
+            return 0;
+        }
 
         var budget = Math.Max(300, (int)(contextTokens * charsPerToken) - system.Length);
-        var picked = new List<string>();
+        var kept = 0;
 
         for (var i = history.Count - 1; i >= 0; i--)
         {
@@ -62,31 +122,17 @@ public static class PromptBuilder
             }
 
             budget -= text.Length;
-            picked.Insert(0, text);
+            kept++;
         }
 
-        // 被裁掉的话，至少保留最后一条
-        if (picked.Count == 0 && history.Count > 0)
+        // 一条都放不下时也保留最后一条
+        if (kept == 0)
         {
-            picked.Add(history[^1].Text);
+            return history.Count - 1;
         }
 
-        var start = history.Count - picked.Count;
-        for (var i = 0; i < picked.Count; i++)
-        {
-            var role = history[start + i].Role == MessageRole.User ? "user" : "assistant";
-            turns.Add(new ChatTurn(role, picked[i]));
-        }
-
-        // 对话级：压在最后一条消息之后，作为强制指令
-        if (!string.IsNullOrWhiteSpace(worldChat))
-        {
-            turns.Add(new ChatTurn("system", worldChat));
-        }
-
-        return MergeAdjacentSameRole(turns);
+        return history.Count - kept;
     }
-
     /// <summary>
     /// 删掉中间某条消息后，可能出现连续两条同角色（例如两条 user）。
     /// 合并成一段，避免模型看到空的一轮。
