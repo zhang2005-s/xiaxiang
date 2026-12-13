@@ -285,6 +285,7 @@
         <ContextMenu x:Key="MessageMenu">
             <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Copy]}" Click="CopyMessage_Click"/>
             <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Regenerate]}" Click="RegenerateMessage_Click"/>
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[BranchFromHere]}" Click="BranchMessage_Click"/>
             <Separator Style="{StaticResource MenuSeparator}"/>
             <MenuItem Click="DeleteMessage_Click">
                 <MenuItem.Header>

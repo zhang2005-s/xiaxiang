@@ -39,6 +39,7 @@ public sealed partial class Loc
         ["Copy"] = "Copy",
         ["Regenerate"] = "Regenerate",
         ["DeleteMessage"] = "Delete this one",
+        ["BranchFromHere"] = "Branch from here…",
         ["TabMemory"] = "Memory",
 
         // 记忆

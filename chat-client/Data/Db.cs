@@ -593,6 +593,62 @@ public class Db
         return list;
     }
 
+    /// <summary>
+    /// 从某条消息处开分支：把这句及它之前的所有消息复制到一条新对话。
+    /// 不动 messages 里的 parent_id——分支按「对话」切，不是在同一对话里长树。
+    /// </summary>
+    public string ForkChat(string sourceChatId, string upToMessageId, string title)
+    {
+        var newChatId = CreateChat(
+            GetChatCharacterId(sourceChatId) ?? "",
+            title);
+
+        using var conn = Open();
+        using var tx = conn.BeginTransaction();
+
+        // 先找出要复制的范围：这条消息的 created_at 以及同一时刻的先后
+        long cutAt;
+        using (var find = conn.CreateCommand())
+        {
+            find.Transaction = tx;
+            find.CommandText = "SELECT created_at FROM messages WHERE id=$id;";
+            find.Parameters.AddWithValue("$id", upToMessageId);
+            var value = find.ExecuteScalar();
+            if (value is null || value is DBNull)
+            {
+                tx.Rollback();
+                return newChatId;
+            }
+
+            cutAt = Convert.ToInt64(value);
+        }
+
+        using (var copy = conn.CreateCommand())
+        {
+            copy.Transaction = tx;
+            copy.CommandText = @"
+INSERT INTO messages (id, chat_id, role, content, parent_id, created_at, usage)
+SELECT lower(hex(randomblob(16))), $new, role, content, NULL, created_at, usage
+FROM messages
+WHERE chat_id = $src AND created_at <= $cut
+ORDER BY created_at;";
+            copy.Parameters.AddWithValue("$new", newChatId);
+            copy.Parameters.AddWithValue("$src", sourceChatId);
+            copy.Parameters.AddWithValue("$cut", cutAt);
+            copy.ExecuteNonQuery();
+        }
+
+        using (var stamp = conn.CreateCommand())
+        {
+            stamp.Transaction = tx;
+            stamp.CommandText = "UPDATE chats SET last_message_at = (SELECT MAX(created_at) FROM messages WHERE chat_id=$new) WHERE id=$new;";
+            stamp.Parameters.AddWithValue("$new", newChatId);
+            stamp.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return newChatId;
+    }
     public string SaveWorldBook(WorldBook book)
     {
         var id = string.IsNullOrWhiteSpace(book.Id) ? Guid.NewGuid().ToString("N") : book.Id;

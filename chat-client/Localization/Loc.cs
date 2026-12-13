@@ -49,6 +49,7 @@ public sealed partial class Loc : INotifyPropertyChanged
         ["Copy"] = ("复制", "複製"),
         ["Regenerate"] = ("重新生成", "重新生成"),
         ["DeleteMessage"] = ("删除这条", "刪除這條"),
+        ["BranchFromHere"] = ("从这里分支…", "從這裡分支…"),
 
         // 記憶
         ["TabMemory"] = ("记忆", "記憶"),

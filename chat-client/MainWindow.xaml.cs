@@ -1500,6 +1500,43 @@ public partial class MainWindow : Window
         await GenerateReplyAsync();
     }
 
+    /// <summary>
+    /// 从这条消息处开分支：把它及之前的消息复制到一条新对话，然后切过去。
+    /// 原来的对话原封不动，所以可以从同一处分出好几条。
+    /// </summary>
+    private void BranchMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuMessage is null || _card is null || string.IsNullOrEmpty(_menuMessage.Id))
+        {
+            return;
+        }
+
+        var current = _db.GetChats(_card.Id).FirstOrDefault(c => c.Id == _chatId);
+        var baseTitle = current?.Title;
+        if (string.IsNullOrWhiteSpace(baseTitle))
+        {
+            baseTitle = Loc.Instance.Pick("对话", "對話");
+        }
+
+        var title = baseTitle + Loc.Instance.Pick(" · 分支", " · 分支");
+
+        try
+        {
+            var newChatId = _db.ForkChat(_chatId, _menuMessage.Id, title);
+            _expanded.Add(_card.Id);
+            SaveExpanded();
+            LoadSidebar();
+            LoadChat(newChatId);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                Loc.Instance.T("ImportFailed") + ex.Message,
+                Loc.Instance.T("BranchFromHere"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
     private void DeleteMessage_Click(object sender, RoutedEventArgs e)
     {
         if (_menuMessage is null)
