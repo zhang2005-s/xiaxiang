@@ -1075,6 +1075,10 @@ public partial class MainWindow : Window
             last = _db.GetCharacter(DemoCharacterId);
         }
 
+        // 库里有角色却没有 last_character 记录时（迁移、换版、导入），
+        // 以前会一条都不加载，界面空着像坏了；退而求其次先开第一张卡
+        last ??= _db.GetAllCharacters().FirstOrDefault();
+
         if (last is not null)
         {
             ApplyCharacter(last);
