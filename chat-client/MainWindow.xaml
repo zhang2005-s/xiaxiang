@@ -712,6 +712,7 @@
                                              Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ConnectModel]}" IsChecked="True" Checked="Nav_Checked"/>
                                 <RadioButton x:Name="NavGen" GroupName="settingsNav" Style="{StaticResource NavItem}"
                                              Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[GenParams]}" Checked="Nav_Checked"/>
+                                <RadioButton x:Name="NavTts" GroupName="settingsNav" Style="{StaticResource NavItem}"                                              Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsSection]}" Checked="Nav_Checked"/>
                                 <RadioButton x:Name="NavUi" GroupName="settingsNav" Style="{StaticResource NavItem}"
                                              Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Interface]}" Checked="Nav_Checked"/>
                                 <RadioButton x:Name="NavData" GroupName="settingsNav" Style="{StaticResource NavItem}"
@@ -736,6 +737,63 @@
 
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,24,24">
                             <Grid>
+                <!-- 2'. 朗读 -->
+                <StackPanel x:Name="TtsPanel" Visibility="Collapsed">
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsEngine]}" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsEngineHint]}" Style="{StaticResource RowLabel}"/>
+                    <ComboBox x:Name="TtsEngineBox" HorizontalAlignment="Stretch" Style="{StaticResource DarkCombo}"
+                              SelectionChanged="TtsEngine_Changed"/>
+
+                    <CheckBox x:Name="TtsAutoCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsAuto]}"
+                              Margin="0,16,0,0" VerticalAlignment="Center" Checked="Tts_Changed" Unchecked="Tts_Changed"/>
+
+                    <!-- 系统语音 -->
+                    <StackPanel x:Name="TtsSapiBox">
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsVoice]}" Style="{StaticResource RowLabel}" Margin="0,14,0,6"/>
+                        <ComboBox x:Name="TtsVoiceBox" HorizontalAlignment="Stretch" Style="{StaticResource DarkCombo}"
+                                  SelectionChanged="TtsVoice_Changed"/>
+                    </StackPanel>
+
+                    <!-- HTTP 端点 -->
+                    <StackPanel x:Name="TtsHttpBox" Visibility="Collapsed">
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}" Style="{StaticResource RowLabel}" Margin="0,14,0,6"/>
+                        <TextBox x:Name="TtsHttpEndpointBox" LostFocus="TtsHttp_Changed"/>
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsHttpEndpointHint]}"
+                                   Style="{StaticResource RowLabel}" TextWrapping="Wrap" Margin="2,4,0,0"/>
+
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ApiKey]}" Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                        <PasswordBox x:Name="TtsHttpKeyBox" LostFocus="TtsHttp_Changed"/>
+
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelId]}" Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                        <TextBox x:Name="TtsHttpModelBox" LostFocus="TtsHttp_Changed"/>
+
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsHttpVoice]}" Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                        <TextBox x:Name="TtsHttpVoiceBox" LostFocus="TtsHttp_Changed"/>
+                    </StackPanel>
+
+                    <!-- 本地命令行 -->
+                    <StackPanel x:Name="TtsCliBox" Visibility="Collapsed">
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsCliCommand]}" Style="{StaticResource RowLabel}" Margin="0,14,0,6"/>
+                        <TextBox x:Name="TtsCliCommandBox" Height="64" AcceptsReturn="True" TextWrapping="Wrap"
+                                 FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto"
+                                 LostFocus="TtsCli_Changed"/>
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsCliHint]}"
+                                   Style="{StaticResource RowLabel}" TextWrapping="Wrap" Margin="2,6,0,0"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsRate]}" Style="{StaticResource RowLabel}" Margin="0,16,0,6"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Slider x:Name="TtsRateSlider" Minimum="0.5" Maximum="2.0" Width="180"
+                                TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                VerticalAlignment="Center" ValueChanged="TtsRate_Changed"/>
+                        <TextBox x:Name="TtsRateBox" Width="52" Margin="10,0,0,0" TextAlignment="Center"
+                                 VerticalAlignment="Center" LostFocus="TtsRateBox_LostFocus"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsRateHint]}"
+                               TextWrapping="Wrap" FontSize="11" Margin="2,6,0,0"
+                               Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+
 
                                 <!-- 1. 连接与模型 -->
                                 <StackPanel x:Name="ConnPanel">
@@ -988,26 +1046,6 @@
                                                TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"
                                                Foreground="{StaticResource MutedBrush}"/>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsSection]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsHint]}" Style="{StaticResource RowLabel}"/>
-
-                                    <CheckBox x:Name="TtsAutoCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsAuto]}"
-                                              VerticalAlignment="Center" Checked="Tts_Changed" Unchecked="Tts_Changed"/>
-
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsVoice]}" Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
-                                    <ComboBox x:Name="TtsVoiceBox" HorizontalAlignment="Stretch" SelectionChanged="TtsVoice_Changed"/>
-
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsRate]}" Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Slider x:Name="TtsRateSlider" Minimum="0.5" Maximum="2.0" Width="180"
-                                                TickFrequency="0.1" IsSnapToTickEnabled="True"
-                                                VerticalAlignment="Center" ValueChanged="TtsRate_Changed"/>
-                                        <TextBox x:Name="TtsRateBox" Width="52" Margin="10,0,0,0" TextAlignment="Center"
-                                                 VerticalAlignment="Center" LostFocus="TtsRateBox_LostFocus"/>
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsRateHint]}"
-                                               TextWrapping="Wrap" FontSize="11" Margin="2,6,0,0"
-                                               Foreground="{StaticResource MutedBrush}"/>
 
                                 </StackPanel>
 

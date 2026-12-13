@@ -1,4 +1,5 @@
 using System;
+using AiChatClient.Services.Tts;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -48,8 +49,8 @@ public partial class MainWindow : Window
     private CharacterRecord? _card;
     private string _chatId = "";
 
-    /// <summary>朗读：Windows 自带语音，整个程序共用一个。</summary>
-    private readonly SpeechService _speech = new();
+    /// <summary>朗读：引擎可换，窗口这边只认 TtsService。</summary>
+    private readonly TtsService _tts;
     private CancellationTokenSource? _cts;
     private bool _busy;
     private bool _suppressSelection;
@@ -80,6 +81,7 @@ public partial class MainWindow : Window
         _db.Init();
         _engine = new ChatEngine(_db, _llm);
         _memoryRunner = new MemoryRunner(_db);
+        _tts = new TtsService(_db);
         _db.MigrateSecrets();   // 旧版明文 Key 就地加密
         LoadSettingsIntoUi();
         LoadExpanded();
@@ -167,7 +169,7 @@ public partial class MainWindow : Window
         EndpointBox.TextChanged += (_, _) => ResetConnState();
         ModelIdBox.TextChanged += (_, _) => ResetConnState();
         Closing += (_, _) => SaveSettingsFromUi();
-        Closed += (_, _) => _speech.Dispose();
+        Closed += (_, _) => _tts.Dispose();
 
         FitToWorkArea();
         ApplySavedSidebarWidth();
@@ -3366,19 +3368,25 @@ public partial class MainWindow : Window
         }
 
         var isGen = ReferenceEquals(sender, NavGen);
+        var isTts = ReferenceEquals(sender, NavTts);
         var isUi = ReferenceEquals(sender, NavUi);
         var isData = ReferenceEquals(sender, NavData);
 
-        ConnPanel.Visibility = !isGen &&  !isUi && !isData ? Visibility.Visible : Visibility.Collapsed;
+        ConnPanel.Visibility = !isGen && !isTts && !isUi && !isData ? Visibility.Visible : Visibility.Collapsed;
         GenPanel.Visibility = isGen ? Visibility.Visible : Visibility.Collapsed;
+        TtsPanel.Visibility = isTts ? Visibility.Visible : Visibility.Collapsed;
         UiPanel.Visibility = isUi ? Visibility.Visible : Visibility.Collapsed;
         DataPanel.Visibility = isData ? Visibility.Visible : Visibility.Collapsed;
 
         SettingsTitle.Text = Loc.Instance.T(
-            isGen ? "GenParams" :  isUi ? "Interface" : isData ? "Data" : "ConnectModel");
+            isGen ? "GenParams"
+            : isTts ? "TtsSection"
+            : isUi ? "Interface"
+            : isData ? "Data"
+            : "ConnectModel");
 
         // 切换分类时内容淡入，不然像画面直接闪了一下
-        FadeIn(isGen ? GenPanel : isUi ? UiPanel : isData ? DataPanel : ConnPanel);
+        FadeIn(isGen ? GenPanel : isTts ? TtsPanel : isUi ? UiPanel : isData ? DataPanel : ConnPanel);
     }
 
     /// <summary>语言切换：立刻套用到所有绑定，并记进资料库。</summary>
@@ -4093,43 +4101,95 @@ public partial class MainWindow : Window
 
 
     // ── 朗读 ─────────────────────────────────────────────
+    // 引擎解耦：设定里三选一（系统语音 / HTTP 端点 / 本地命令行），
+    // 下面这些方法只跟 TtsService 打交道，不关心背后是谁。
 
-    /// <summary>把存起来的语音设定套到界面上。</summary>
+    /// <summary>把存起来的朗读设定套到界面上。</summary>
     private void LoadTtsSettings()
     {
-        if (TtsAutoCheck is null || TtsRateSlider is null || TtsVoiceBox is null)
+        if (TtsEngineBox is null || TtsRateSlider is null)
         {
             return;
         }
 
-        var voices = _speech.Voices();
+        _loadingTts = true;
+
+        // 引擎下拉：显示名跟代号一一对应
+        TtsEngineBox.ItemsSource = new[]
+        {
+            Loc.Instance.Pick("Windows 系统语音", "Windows 系統語音"),
+            Loc.Instance.Pick("HTTP 端点", "HTTP 端點"),
+            Loc.Instance.Pick("本地命令行", "本機命令列")
+        };
+        TtsEngineBox.SelectedIndex = _tts.CurrentEngineId switch
+        {
+            TtsService.EngineHttp => 1,
+            TtsService.EngineCli => 2,
+            _ => 0
+        };
+
+        // 系统语音的音色
+        var voices = _tts.Voices();
         var items = new List<string> { Loc.Instance.T("TtsSystemDefault") };
         items.AddRange(voices);
         TtsVoiceBox.ItemsSource = items;
 
         var savedVoice = _db.GetSetting("tts_voice") ?? "";
-        TtsVoiceBox.SelectedIndex = string.IsNullOrEmpty(savedVoice)
-            ? 0
-            : Math.Max(0, items.IndexOf(savedVoice));
+        TtsVoiceBox.SelectedIndex = string.IsNullOrEmpty(savedVoice) ? 0 : Math.Max(0, items.IndexOf(savedVoice));
 
-        var rate = double.TryParse(_db.GetSetting("tts_rate"), out var r) ? r : 1.0;
-        rate = Math.Clamp(rate, 0.5, 2.0);
+        // HTTP 与命令行
+        TtsHttpEndpointBox.Text = _db.GetSetting("tts_http_endpoint") ?? "";
+        TtsHttpKeyBox.Password = _db.GetSecret("tts_http_key") ?? "";
+        TtsHttpModelBox.Text = _db.GetSetting("tts_http_model") ?? "";
+        TtsHttpVoiceBox.Text = _db.GetSetting("tts_http_voice") ?? "";
+        TtsCliCommandBox.Text = _db.GetSetting("tts_cli_command") ?? "";
+
+        // 语速
+        var rate = Math.Clamp(_tts.Speed, 0.5, 2.0);
         TtsRateSlider.Value = rate;
         TtsRateBox.Text = rate.ToString("0.0");
 
-        _loadingTts = true;
         TtsAutoCheck.IsChecked = _db.GetSetting("tts_auto") == "1";
+
         _loadingTts = false;
 
-        if (!_speech.IsAvailable)
-        {
-            TtsAutoCheck.IsEnabled = false;
-            TtsRateSlider.IsEnabled = false;
-            TtsVoiceBox.IsEnabled = false;
-        }
+        ApplyTtsEngineVisibility();
     }
 
     private bool _loadingTts;
+
+    /// <summary>三块参数只显示当前引擎那一块。</summary>
+    private void ApplyTtsEngineVisibility()
+    {
+        if (TtsSapiBox is null)
+        {
+            return;
+        }
+
+        var engine = _tts.CurrentEngineId;
+        TtsSapiBox.Visibility = engine == TtsService.EngineSapi ? Visibility.Visible : Visibility.Collapsed;
+        TtsHttpBox.Visibility = engine == TtsService.EngineHttp ? Visibility.Visible : Visibility.Collapsed;
+        TtsCliBox.Visibility = engine == TtsService.EngineCli ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void TtsEngine_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingTts || TtsEngineBox?.SelectedIndex is null or < 0)
+        {
+            return;
+        }
+
+        var id = TtsEngineBox.SelectedIndex switch
+        {
+            1 => TtsService.EngineHttp,
+            2 => TtsService.EngineCli,
+            _ => TtsService.EngineSapi
+        };
+
+        _db.SetSetting("tts_engine", id);
+        _tts.Invalidate();
+        ApplyTtsEngineVisibility();
+    }
 
     /// <summary>现在的语速倍率。</summary>
     private double TtsSpeed() =>
@@ -4164,6 +4224,7 @@ public partial class MainWindow : Window
         }
 
         _db.SetSetting("tts_voice", TtsVoice() ?? "");
+        _tts.Invalidate();
     }
 
     private void TtsRate_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -4175,6 +4236,7 @@ public partial class MainWindow : Window
 
         TtsRateBox.Text = e.NewValue.ToString("0.0");
         _db.SetSetting("tts_rate", e.NewValue.ToString("0.00"));
+        _tts.Invalidate();
     }
 
     private void TtsRateBox_LostFocus(object sender, RoutedEventArgs e)
@@ -4194,23 +4256,47 @@ public partial class MainWindow : Window
         }
     }
 
+    private void TtsHttp_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingTts)
+        {
+            return;
+        }
+
+        _db.SetSetting("tts_http_endpoint", TtsHttpEndpointBox.Text.Trim());
+        _db.SetSecret("tts_http_key", TtsHttpKeyBox.Password ?? "");
+        _db.SetSetting("tts_http_model", TtsHttpModelBox.Text.Trim());
+        _db.SetSetting("tts_http_voice", TtsHttpVoiceBox.Text.Trim());
+        _tts.Invalidate();
+    }
+
+    private void TtsCli_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingTts)
+        {
+            return;
+        }
+
+        _db.SetSetting("tts_cli_command", TtsCliCommandBox.Text.Trim());
+        _tts.Invalidate();
+    }
+
     /// <summary>读这一条（右键菜单）。</summary>
-    private void SpeakMessage_Click(object sender, RoutedEventArgs e)
+    private async void SpeakMessage_Click(object sender, RoutedEventArgs e)
     {
         if (_menuMessage is null)
         {
             return;
         }
 
-        if (!_speech.IsAvailable)
+        if (!_tts.IsAvailable)
         {
             MessageBox.Show(Loc.Instance.T("TtsUnavailable"), Loc.Instance.T("Speak"),
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
-        // 已经念过就再点会从头念；连点别的会掐掉上一条
-        _speech.Speak(_menuMessage.Text, TtsVoice(), TtsSpeed());
+        await _tts.SpeakAsync(_menuMessage.Text, TtsVoice());
     }
 
     /// <summary>新回复自动朗读（设置里开着才念）。</summary>
@@ -4221,9 +4307,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        _speech.Speak(text, TtsVoice(), TtsSpeed());
+        _ = _tts.SpeakAsync(text, TtsVoice(), auto: true);
     }
-    /// <summary>助手回完一轮之后叫一次：开了自动整理、且攒够消息数才真的去要。</summary>
+
     private async Task MaybeAutoComposeMemory()
     {
         if (_card is null || _busy || !_memoryRunner.ShouldAutoCompose(_chatId, _messages.Count))

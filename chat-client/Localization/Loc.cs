@@ -61,6 +61,12 @@ public sealed partial class Loc : INotifyPropertyChanged
         ["TtsVoiceHint"] = ("列出的是这台电脑装好的语音；没装中文语音的话，中文会念得很怪。", "列出的是這台電腦裝好的語音；沒裝中文語音的話，中文會念得很怪。"),
         ["TtsSystemDefault"] = ("系统默认", "系統預設"),
         ["TtsUnavailable"] = ("这台电脑没有可用的语音引擎", "這台電腦沒有可用的語音引擎"),
+        ["TtsEngine"] = ("朗读引擎", "朗讀引擎"),
+        ["TtsEngineHint"] = ("三选一：系统自带的最省事；想要更好的音质，接 HTTP 端点或自己的命令行。", "三選一：系統自帶的最省事；想要更好的音質，接 HTTP 端點或自己的命令列。"),
+        ["TtsHttpEndpointHint"] = ("OpenAI 相容的 /audio/speech。只填到主机也行，程序会自动补 /audio/speech。", "OpenAI 相容的 /audio/speech。只填到主機也行，程式會自動補 /audio/speech。"),
+        ["TtsHttpVoice"] = ("音色名", "音色名"),
+        ["TtsCliCommand"] = ("命令模板", "命令範本"),
+        ["TtsCliHint"] = ("两个占位符：{text} 会换成一段文字档的路径，{out} 是命令应该写出的 wav。\n提示：Piper 这类从 stdin 读文字的工具，用 type {text} | ... 把它接起来。", "兩個佔位符：{text} 會換成一段文字檔的路徑，{out} 是命令應該寫出的 wav。\n提示：Piper 這類從 stdin 讀文字的工具，用 type {text} | ... 把它接起來。"),
 
         // 記憶
         ["TabMemory"] = ("记忆", "記憶"),

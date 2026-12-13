@@ -8,7 +8,7 @@
 
 #define AppName "遐想"
 #define AppNameEn "Xiaxiang"
-#define AppVersion "0.3.0"
+#define AppVersion "0.4.0"
 #define AppPublisher "zhang2005-s"
 #define AppExeName "Xiaxiang.exe"
 

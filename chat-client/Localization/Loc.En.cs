@@ -51,6 +51,12 @@ public sealed partial class Loc
         ["TtsVoiceHint"] = "These are the voices installed on this PC. Without a Chinese voice, Chinese will sound wrong.",
         ["TtsSystemDefault"] = "System default",
         ["TtsUnavailable"] = "No speech engine available on this PC",
+        ["TtsEngine"] = "Speech engine",
+        ["TtsEngineHint"] = "Pick one: the built-in voice is the least work; for better quality, point at an HTTP endpoint or your own command line.",
+        ["TtsHttpEndpointHint"] = "An OpenAI-compatible /audio/speech. A bare host works too — /audio/speech is appended automatically.",
+        ["TtsHttpVoice"] = "Voice name",
+        ["TtsCliCommand"] = "Command template",
+        ["TtsCliHint"] = "Two placeholders: {text} becomes a text file path, {out} is where the wav is expected.",
         ["TabMemory"] = "Memory",
 
         // 记忆
