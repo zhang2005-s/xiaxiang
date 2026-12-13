@@ -65,15 +65,17 @@
 
 ### 方式一：直接用
 
-到 [Releases](../../releases) 下。有两种，按你的情况选：
+到 [Releases](../../releases) 下。三个文件是同一份程序，区别只在怎么装：
 
 | 下载 | 大小 | 适合谁 |
 |---|---|---|
-| **`Xiaxiang.exe`** | 2.6 MB | 已经装过 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) 的人（推荐） |
-| `Xiaxiang-Setup-0.1.0.exe` | 43 MB | **装到开始菜单的人**。带卸载项，卸载时会问数据要不要一起删 |
-| `Xiaxiang-standalone.zip` | 57 MB | 什么都不想装的人，解压双击就能跑 |
+| **`Xiaxiang-Setup-0.1.0.exe`** | 43 MB | **大多数人选这个。** 双击安装，开始菜单有图标，能从「应用和功能」里卸载；卸载时会问数据要不要一起删 |
+| `Xiaxiang-standalone.zip` | 57 MB | 不想安装、解压就用的人。绿色版，删掉文件夹就算卸载 |
+| `Xiaxiang.exe` | 2.6 MB | 已经装过 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) 的人，只要一个文件 |
 
-下好后：
+安装包和绿色版都自带运行环境，**不需要另外装 .NET**。
+
+装好或解压后：
 
 1. 双击打开，首次启动会引导你填 API Key
 2. 点「＋ 导入角色卡」选一张卡
