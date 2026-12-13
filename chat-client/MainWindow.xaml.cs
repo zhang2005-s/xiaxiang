@@ -173,6 +173,11 @@ public partial class MainWindow : Window
         InfoSplitter.DragCompleted += (_, _) =>
             _db.SetSetting("info_width", InfoColumn.Width.Value.ToString("0"));
 
+        // 窗口变窄时收一收右侧面板，否则各列下限加起来撑爆窗口，
+        // 标题栏会被挤出可视区——右上角按钮就“不见了”
+        SizeChanged += (_, _) => ClampInfoWidth();
+        ClampInfoWidth();
+
         MaybeShowOnboarding();
         InputBox.Focus();
     }
@@ -227,6 +232,35 @@ public partial class MainWindow : Window
     /// 820 高会变成 1230 实际像素，比工作区还高，底部就被工作列盖住。
     /// 所以开场先依工作区把尺寸与位置夹回来。
     /// </summary>
+    /// <summary>
+    /// 右侧面板的上限跟着窗口宽度走。
+    /// 各列下限（侧栏 240 + 聊天 260）已经占掉一截，窗口再窄就得让面板让位，
+    /// 不然内容比窗口宽，标题栏连同最小化/关闭按钮都会被挤出可视区。
+    /// </summary>
+    private void ClampInfoWidth()
+    {
+        if (InfoColumn is null || SidebarColumn is null || CharacterPanel is null || ChatColumn is null)
+        {
+            return;
+        }
+
+        if (CharacterPanel.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        var sidebar = SidebarColumn.ActualWidth > 0 ? SidebarColumn.ActualWidth : SidebarColumn.Width.Value;
+        var room = ActualWidth - sidebar - ChatColumn.MinWidth - 20;
+        var max = Math.Max(260, Math.Min(520, room));
+
+        InfoColumn.MaxWidth = max;
+
+        if (InfoColumn.Width.Value > max)
+        {
+            InfoColumn.Width = new GridLength(max);
+        }
+    }
+
     private void FitToWorkArea()
     {
         var work = SystemParameters.WorkArea;
@@ -2122,6 +2156,7 @@ public partial class MainWindow : Window
 
             InfoColumn.MinWidth = 260;
             InfoColumn.Width = new GridLength(width);
+            ClampInfoWidth();
 
             // 身份面板可能占着这个位置，先让回来，否则人物设定会「点不开」
             if (IdentityPanel is not null)

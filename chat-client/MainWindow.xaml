@@ -4,7 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{Binding Source={x:Static loc:Loc.Instance}, Path=[AppName]}"
         Height="820" Width="1060"
-        MinHeight="560" MinWidth="720"
+        MinHeight="560" MinWidth="790"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
@@ -329,9 +329,11 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="SidebarColumn" Width="248" MinWidth="240" MaxWidth="420"/>
             <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
+            <!-- 聊天区留个下限，免得被右侧面板压成 0 -->
+            <ColumnDefinition x:Name="ChatColumn" Width="*" MinWidth="260"/>
             <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition x:Name="InfoColumn" Width="0"/>
+            <!-- 上限跟代码里保存宽度的夹取一致，拖再远也不会把聊天区吞掉 -->
+            <ColumnDefinition x:Name="InfoColumn" Width="0" MaxWidth="520"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -971,9 +973,11 @@
 
         <!-- ── 人物设定 ── -->
         <!-- ── 人物设定：右侧面板，跟角色栏一样可开可关 ── -->
+        <!-- ShowsPreview：拖动时只画一条预览线，松手才真正重排。
+             面板开合会牵动整片消息区重新换行，实时重排会卡成幻灯片。 -->
         <GridSplitter x:Name="InfoSplitter" Grid.Row="1" Grid.RowSpan="3" Grid.Column="3" Width="5"
                       HorizontalAlignment="Center" VerticalAlignment="Stretch"
-                      Background="Transparent" ShowsPreview="False"
+                      Background="Transparent" ShowsPreview="True"
                       ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
                       Cursor="SizeWE"/>
 
