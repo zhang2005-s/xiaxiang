@@ -73,6 +73,24 @@
 
 安装包和绿色版都自带运行环境，**不需要另外装 .NET**。
 
+### 从源码编译
+
+需要 .NET 10 SDK。
+
+```powershell
+cd chat-client
+dotnet build -c Release
+dotnet publish -c Release -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true --self-contained false -o publish
+```
+
+产物是 `publish\Xiaxiang.exe`，单文件，**需要机器上装有 .NET 10 Desktop Runtime**（框架依赖发布，体积约 2.6 MB）。
+
+想做成免装运行时的版本，去掉 `--self-contained false` 并加 `-r win-x64`，体积会涨到 70 MB 左右。
+
+安装包的脚本在 `installer\Xiaxiang.iss`，需要 [Inno Setup](https://jrsoftware.org/isinfo.php) 编译。
+
+
 ## 第一次打开
 
 1. 双击打开
@@ -125,29 +143,6 @@ Ollama、LM Studio、llama.cpp 都可以。本机或内网地址不需要 Key，
 注意：导入聊天记录带的是**历史**，不是记忆。角色不会因此「认得你」——
 要它记住，得用记忆功能整理，或者把设定写进世界书。详见 [`文檔/酒館相容.md`](文檔/酒館相容.md)。
 
-## 自己编译
-
-需要 .NET 10 SDK。
-
-```powershell
-cd chat-client
-dotnet build -c Release
-dotnet publish -c Release -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true --self-contained false -o publish
-```
-
-产物是 `publish\Xiaxiang.exe`，单文件，**但需要机器上装有 .NET 10 Desktop Runtime**——
-上面的命令用的是「框架依赖」发布（体积小，约 2.6 MB）。
-
-想做成免装运行时的版本，去掉 `--self-contained false`：
-
-```powershell
-dotnet publish -c Release -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true --self-contained true -o publish
-```
-
-体积会涨到 70 MB 左右，但双击就能跑。
-
 ## 数据在哪
 
 ```
@@ -161,26 +156,17 @@ dotnet publish -c Release -p:PublishSingleFile=true `
 
 API Key 用 Windows DPAPI 加密存储，换台机器或换个用户账户都解不开。
 
-## 花费
+## 几条取舍
 
-30 轮对话大约 **几分钱**（按云端 API 的常规单价、空闲时段估算），一次记忆整理约 0.1 分钱。
-
-为什么这么便宜、缓存命中能省多少、换模型后怎么变——见 [`文檔/成本.md`](文檔/成本.md)。
-
-## 几个设计选择
-
-- **不做云端同步**。隐私是这个项目的前提，不是附加功能。
-- **不做向量检索**。记忆量级还小，全带比检索更简单也更准。
-- **世界书和记忆分开**。前者是作者的设定，后者是你的经历，混在一起会互相污染。
-- **只在必要处用动画**。动透明度和位移，不动宽高——后者会让长列表掉帧。
-- **双脑默认关闭**。两段式更干净但更慢更贵，实测在 快模型 B 上收益不明显。
+- **不做云端同步。** 数据只在本机，是这个项目的前提，不是可以配置的选项。
+- **世界书和记忆分开存。** 世界书是作者写好的世界设定，记忆是聊天里长出来的、关于你的事；混在一起会互相污染。
+- **记忆每轮全部带上，不做检索。** 几百条以内，全带比检索更准也更简单；量级真上来了再改。
 
 ## 路线图
 
 - [ ] 消息列表虚拟化（长对话现在会卡）
 - [ ] 增量整理的「按截断触发」：内容被挤出上下文之前先整理
-- [ ] 上下文上限与成本提示
-- [ ] API Key 改用 Windows 凭据保险箱
+- [ ] 上下文上限提示（填太大时提醒会更慢、更贵）
 - [ ] 分支对话、群聊、TTS
 - [ ] 跨平台（需先拆出 UI 无关的核心库，再重写界面层）
 
