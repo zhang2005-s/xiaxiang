@@ -65,9 +65,17 @@
 
 ### 方式一：直接用
 
-1. 到 [Releases](../../releases) 下载 `Xiaxiang.exe`
-2. 双击打开，首次启动会引导你填 API Key
-3. 点「＋ 导入角色卡」选一张卡
+到 [Releases](../../releases) 下。有两种，按你的情况选：
+
+| 下载 | 大小 | 适合谁 |
+|---|---|---|
+| **`Xiaxiang.exe`** | 2.6 MB | 已经装过 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) 的人（推荐） |
+| `Xiaxiang-standalone.zip` | 57 MB | 什么都不想装的人，解压双击就能跑 |
+
+下好后：
+
+1. 双击打开，首次启动会引导你填 API Key
+2. 点「＋ 导入角色卡」选一张卡
 
 支持任何 OpenAI 相容接口（DeepSeek、OpenAI、OpenRouter、DashScope、自架服务）。
 
