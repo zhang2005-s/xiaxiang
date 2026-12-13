@@ -4,11 +4,17 @@
 
 ![主界面](文檔/演示截图/main.png)
 
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
+![.NET 10](https://img.shields.io/badge/.NET-10-purple)
+
 ## 这是什么
 
 一个给自己用的角色扮演聊天工具：导入角色卡，和角色对话，让它记得你。
 
 没有账号、没有云端、没有订阅。你填自己的 API Key（或者接本地模型），聊的内容只落在本机的 SQLite 里。
+
+> 名字取自「遐想」——深夜里一个人的白日梦。英文名是它的拼音，因为 Reverie 这个名字已经被用得太多了。
 
 ## 功能
 
@@ -23,11 +29,29 @@
 | **本地模型** | Ollama、LM Studio、llama.cpp —— 本机端点不用填 Key，地址会自动补 `/v1` |
 | **界面** | 简体 / 繁体即时切换、全屏、深色主题、动画 |
 
+### 世界书
+
+给角色绑定设定书，只有关键字命中时才注入提示词。每条可以单独指定插入位置。
+
+![世界书](文檔/演示截图/worldbook-entry.png)
+
+### 记忆
+
+从对话里抽取「以后还用得上」的事实存下来，每轮带着。可以只看、改、删。
+
+![记忆](文檔/演示截图/记忆-导入导出.png)
+
+记忆条目能导出成 JSON（自有格式，不套世界书——避免把私事变成别人的设定），再导入到别的角色。
+
+### 设置
+
+![设置](文檔/演示截图/settings-简体.png)
+
 ## 开始用
 
 ### 方式一：直接用
 
-1. 下载 `Xiaxiang.exe`
+1. 到 [Releases](../../releases) 下载 `Xiaxiang.exe`
 2. 双击打开，首次启动会引导你填 API Key
 3. 点「＋ 导入角色卡」选一张卡
 
@@ -45,6 +69,8 @@ API Key  留空
 
 点「取得模型清单」验证能读到，就可以聊了。
 
+![本地模型](文檔/演示截图/settings-本地端点.png)
+
 ## 自己编译
 
 需要 .NET 10 SDK。
@@ -56,7 +82,7 @@ dotnet publish -c Release -p:PublishSingleFile=true `
   -p:IncludeNativeLibrariesForSelfExtract=true --self-contained false -o publish
 ```
 
-产物是 `publish\Xiaxiang.exe`，单文件，不需要装运行时。
+产物是 `publish\Xiaxiang.exe`，单文件，不需要装运行时（机器上要有 .NET 10 Desktop Runtime）。
 
 ## 数据在哪
 
@@ -71,17 +97,45 @@ dotnet publish -c Release -p:PublishSingleFile=true `
 
 API Key 用 Windows DPAPI 加密存储，换台机器或换个用户账户都解不开。
 
+## 花费
+
+如果你用 DeepSeek，实测 30 轮对话约 **2 分钱**（空闲时段），一次记忆整理约 0.1 分钱。
+详细数据和单价见 [`文檔/成本.md`](文檔/成本.md)。
+
 ## 几个设计选择
 
 - **不做云端同步**。隐私是这个项目的前提，不是附加功能。
 - **不做向量检索**。记忆量级还小，全带比检索更简单也更准。
 - **世界书和记忆分开**。前者是作者的设定，后者是你的经历，混在一起会互相污染。
 - **只在必要处用动画**。动透明度和位移，不动宽高——后者会让长列表掉帧。
+- **双脑默认关闭**。两段式更干净但更慢更贵，实测在 DeepSeek 上收益不明显。
+
+## 路线图
+
+- [ ] 消息列表虚拟化（长对话现在会卡）
+- [ ] 增量整理的「按截断触发」：内容被挤出上下文之前先整理
+- [ ] 上下文上限与成本提示
+- [ ] API Key 改用 Windows 凭据保险箱
+- [ ] 分支对话、群聊、TTS
+
+## English
+
+**Xiaxiang** is a local-first AI character chat app for Windows, built with .NET 10 + WPF.
+
+Import character cards (PNG/JSON), chat with streaming responses, and let characters remember you through an extracted long-term memory. World books, dual-model memory review, SillyTavern import — all data stays in a local SQLite file. Works with any OpenAI-compatible endpoint, including Ollama / LM Studio on your own machine.
+
+No account, no cloud, no telemetry. Licensed under AGPL-3.0.
+
+## 免责声明
+
+- 本程序只是客户端，对话内容由你所配置的模型生成，不代表本项目观点
+- 角色卡、头像等素材的版权归各自作者，请自行确认使用权限
+- 使用云端 API 产生的费用由你自己承担
 
 ## 文档
 
-`文檔\` 里是开发过程中写的说明：世界书、记忆、成本实测、架构、动画、窗口行为等。
-其中 `專案狀態.md` 记录了当前进度、已知问题和踩过的坑。
+`文檔/` 里是开发过程中写的说明：世界书、记忆、成本实测、架构、动画、窗口行为等。
+其中 [`專案狀態.md`](專案狀態.md) 记录了当前进度、已知问题和踩过的坑。
 
 ## 许可
 
