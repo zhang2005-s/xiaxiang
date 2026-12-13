@@ -170,7 +170,7 @@ public sealed partial class Loc
         // 页签
         ["OpenPage"] = "Full page",
         ["TabChats"] = "Chats",
-        ["TabSettings"] = "Settings",
+        ["TabSettings"] = "Profile",
         ["TabConfig"] = "Config",
         ["TabIdentity"] = "Identity",
         ["ContinueLast"] = "Continue last",

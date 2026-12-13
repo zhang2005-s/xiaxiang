@@ -1016,21 +1016,24 @@
                             Padding="8,4" VerticalAlignment="Top" Click="CloseCharacterInfo_Click"/>
                 </Grid>
 
-                <!-- 三个页签 -->
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="8,0,8,8">
-                    <RadioButton x:Name="CharTabChats" GroupName="charTab" Style="{StaticResource PanelTab}"
-                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabChats]}"
-                                 IsChecked="True" Checked="CharTab_Checked"/>
-                    <RadioButton x:Name="CharTabSettings" GroupName="charTab" Style="{StaticResource PanelTab}"
-                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabSettings]}"
-                                 Checked="CharTab_Checked"/>
-                    <RadioButton x:Name="CharTabConfig" GroupName="charTab" Style="{StaticResource PanelTab}"
-                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabConfig]}"
-                                 Checked="CharTab_Checked"/>
-                    <RadioButton x:Name="CharTabMemory" GroupName="charTab" Style="{StaticResource PanelTab}"
-                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabMemory]}"
-                                 Checked="CharTab_Checked"/>
-                </StackPanel>
+                <!-- 四个页签；英文比中文长，套一层 Viewbox，宽度不够时整体缩小而不是把字裁掉 -->
+                <Viewbox Grid.Row="1" Stretch="Uniform" StretchDirection="DownOnly"
+                         HorizontalAlignment="Stretch" Margin="8,0,8,8">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                        <RadioButton x:Name="CharTabChats" GroupName="charTab" Style="{StaticResource PanelTab}"
+                                     Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabChats]}"
+                                     IsChecked="True" Checked="CharTab_Checked"/>
+                        <RadioButton x:Name="CharTabSettings" GroupName="charTab" Style="{StaticResource PanelTab}"
+                                     Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabSettings]}"
+                                     Checked="CharTab_Checked"/>
+                        <RadioButton x:Name="CharTabConfig" GroupName="charTab" Style="{StaticResource PanelTab}"
+                                     Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabConfig]}"
+                                     Checked="CharTab_Checked"/>
+                        <RadioButton x:Name="CharTabMemory" GroupName="charTab" Style="{StaticResource PanelTab}"
+                                     Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabMemory]}"
+                                     Checked="CharTab_Checked"/>
+                    </StackPanel>
+                </Viewbox>
 
                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="14,0,14,12">
                     <Grid>
