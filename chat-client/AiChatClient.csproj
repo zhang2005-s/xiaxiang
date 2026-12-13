@@ -11,11 +11,16 @@
     <Product>遐想</Product>
     <AssemblyTitle>遐想</AssemblyTitle>
     <Version>0.1.0</Version>
-    <ApplicationIcon></ApplicationIcon>
+    <ApplicationIcon>..\installer\app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 同一份图标：exe 用 ApplicationIcon，窗口用 Resource -->
+    <Resource Include="..\installer\app.ico" Link="app.ico" />
   </ItemGroup>
 
 </Project>

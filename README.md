@@ -67,9 +67,9 @@
 
 | 下载 | 大小 | 适合谁 |
 |---|---|---|
-| **`Xiaxiang-Setup-0.1.0.exe`** | 43 MB | **大多数人选这个。** 双击安装，开始菜单有图标，能从「应用和功能」里卸载；卸载时会问数据要不要一起删 |
-| `Xiaxiang-standalone.zip` | 57 MB | 不想安装、解压就用的人。绿色版，删掉文件夹就算卸载 |
-| `Xiaxiang.exe` | 2.6 MB | 已经装过 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) 的人，只要一个文件 |
+| **`Xiaxiang-Setup-0.1.0.exe`** | 44 MB | **大多数人选这个。** 双击安装，开始菜单有图标，能从「应用和功能」里卸载；卸载时会问数据要不要一起删 |
+| `Xiaxiang-standalone.zip` | 58 MB | 不想安装、解压就用的人。绿色版，删掉文件夹就算卸载 |
+| `Xiaxiang.exe` | 3.1 MB | 已经装过 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) 的人，只要一个文件 |
 
 安装包和绿色版都自带运行环境，**不需要另外装 .NET**。
 
@@ -84,7 +84,7 @@ dotnet publish -c Release -p:PublishSingleFile=true `
   -p:IncludeNativeLibrariesForSelfExtract=true --self-contained false -o publish
 ```
 
-产物是 `publish\Xiaxiang.exe`，单文件，**需要机器上装有 .NET 10 Desktop Runtime**（框架依赖发布，体积约 2.6 MB）。
+产物是 `publish\Xiaxiang.exe`，单文件，**需要机器上装有 .NET 10 Desktop Runtime**（框架依赖发布，体积约 3 MB）。
 
 想做成免装运行时的版本，去掉 `--self-contained false` 并加 `-r win-x64`，体积会涨到 70 MB 左右。
 

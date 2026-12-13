@@ -9,6 +9,7 @@
         WindowStyle="None"
         ResizeMode="CanResize"
         Background="{StaticResource BgBrush}"
+        Icon="/app.ico"
         FontFamily="Microsoft YaHei UI">
 
     <WindowChrome.WindowChrome>
