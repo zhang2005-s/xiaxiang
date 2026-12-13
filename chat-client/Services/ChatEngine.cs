@@ -111,7 +111,7 @@ public sealed class ChatEngine
         var world = WorldBookMatcher.BuildBlocks(
             _db.GetActiveWorldEntries(card.Id), recentTexts, worldCap);
         var memoryBlock = MemoryMatcher.BuildBlock(
-            _db.GetMemories(card.Id), chatId, memoryCap);
+            _db.GetMemories(card.Id), chatId, memoryCap, recentTexts);
 
         LastRatio = ratio;
         LastWorldChars = world.TotalChars;

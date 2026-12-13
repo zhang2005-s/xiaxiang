@@ -154,7 +154,7 @@ public partial class MainWindow : Window
 
         StreamCheck.Checked += (_, _) => _settings.Stream = true;
         StreamCheck.Unchecked += (_, _) => _settings.Stream = false;
-        ContextBox.LostFocus += (_, _) => _settings.ContextLength = ParseInt(ContextBox.Text, 8192);
+        ContextBox.LostFocus += (_, _) => ApplyContextLength();
         MaxReplyBox.LostFocus += (_, _) => _settings.MaxReplyTokens = ParseInt(MaxReplyBox.Text, 800);
         EndpointBox.LostFocus += (_, _) => _settings.Endpoint = EndpointBox.Text.Trim();
         ModelIdBox.LostFocus += (_, _) => _settings.ModelId = ModelIdBox.Text.Trim();
@@ -963,12 +963,41 @@ public partial class MainWindow : Window
         _loadingPreset = false;
 
         ContextBox.Text = _settings.ContextLength.ToString();
+        ApplyContextLength();
         MaxReplyBox.Text = _settings.MaxReplyTokens.ToString();
         StreamCheck.IsChecked = _settings.Stream;
         EndpointBox.Text = _settings.Endpoint;
         ModelIdBox.Text = _settings.ModelId;
     }
 
+    /// <summary>上下文长度上限 1 000 000；超过 32k 开始提示「越大越慢越贵」。</summary>
+    private const int ContextMax = 1_000_000;
+    private const int ContextWarnFrom = 32_768;
+
+    /// <summary>把输入框的值收进设定，顺便检查范围和显示提示。</summary>
+    private void ApplyContextLength()
+    {
+        var typed = ParseInt(ContextBox.Text, 8192);
+        var value = Math.Clamp(typed, 1024, ContextMax);
+
+        ContextBox.Text = value.ToString();
+        _settings.ContextLength = value;
+
+        if (typed > ContextMax)
+        {
+            ContextWarn.Text = Loc.Instance.T("ContextWarnClamp");
+            ContextWarn.Visibility = Visibility.Visible;
+        }
+        else if (value > ContextWarnFrom)
+        {
+            ContextWarn.Text = Loc.Instance.T("ContextWarnBig");
+            ContextWarn.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ContextWarn.Visibility = Visibility.Collapsed;
+        }
+    }
     private void SaveSettingsFromUi()
     {
         _settings.ApiKey = KeyBox.Password;
@@ -3257,6 +3286,7 @@ public partial class MainWindow : Window
             }
 
             UpdateTailAffordance();
+            ApplyContextLength();
         }
         catch
         {
@@ -3559,9 +3589,19 @@ public partial class MainWindow : Window
             }
         }
 
-        MemoryHintText.Text = items.Count == 0
-            ? Loc.Instance.T("MemoryEmpty")
-            : string.Format(Loc.Instance.T("MemoryCount"), items.Count);
+        if (items.Count == 0)
+        {
+            MemoryHintText.Text = Loc.Instance.T("MemoryEmpty");
+        }
+        else
+        {
+            // 「共几条」和「每轮实际带几条」分开讲，否则用户会以为全都带上了
+            var recentTexts = string.IsNullOrEmpty(_chatId)
+                ? new List<string>()
+                : _db.GetMessages(_chatId).Select(m => m.Content).TakeLast(8).ToList();
+            var injected = MemoryMatcher.Pick(items, _chatId, MemoryMatcher.DefaultCharBudget, recentTexts).Count;
+            MemoryHintText.Text = string.Format(Loc.Instance.T("MemoryCount"), items.Count, injected);
+        }
 
         _loadingMemory = true;
         AutoMemoryCheck.IsChecked = _db.GetSetting("memory_auto") == "1";
@@ -4047,7 +4087,19 @@ public partial class MainWindow : Window
         }
 
         LoadMemories();
-        MemoryHintText.Text = string.Format(Loc.Instance.T("MemoryImportDone"), added, skipped);
+
+        // 导入完直接把「进了多少条、带得动多少条」讲清楚，
+        // 否则从别处搬来几百条的人会以为全都生效了
+        var afterImport = _db.GetMemories(_card.Id);
+        var total = afterImport.Count;
+        var recentTexts = string.IsNullOrEmpty(_chatId)
+            ? new List<string>()
+            : _db.GetMessages(_chatId).Select(m => m.Content).TakeLast(8).ToList();
+        var injectable = MemoryMatcher.Pick(afterImport, _chatId, MemoryMatcher.DefaultCharBudget, recentTexts).Count;
+
+        MemoryHintText.Text = added > 0 && injectable < total
+            ? string.Format(Loc.Instance.T("MemoryImportDoneCapped"), added, skipped, total, injectable)
+            : string.Format(Loc.Instance.T("MemoryImportDone"), added, skipped);
     }
 
     private static int ParseInt(string? text, int fallback) =>

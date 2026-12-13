@@ -57,8 +57,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["DeleteMemory"] = ("删除", "刪除"),
         ["MemoryEmpty"] = ("还没有记忆。聊一段之后按「整理记忆」，或者自己新增一条。",
                            "還沒有記憶。聊一段之後按「整理記憶」，或者自己新增一條。"),
-        ["MemoryCount"] = ("共 {0} 条；置顶的永远带上，其余按新的优先，最多 600 字。",
-                           "共 {0} 條；置頂的永遠帶上，其餘按新的優先，最多 600 字。"),
+        ["MemoryCount"] = ("共 {0} 条 · 每轮实际带 {1} 条（上限 600 字）", "共 {0} 條 · 每輪實際帶 {1} 條（上限 600 字）"),
         ["MemoryComposeTitle"] = ("确认整理", "確認整理"),
         ["MemoryComposeConfirm"] = ("会把最近 {0} 条消息送去模型抽记忆，会产生一次 API 调用。继续？",
                                     "會把最近 {0} 條訊息送去模型抽記憶，會產生一次 API 呼叫。繼續？"),
@@ -95,6 +94,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["MemoryImportDuplicate"] = ("有 {0} 条记忆已存在。\n\n[是] 仍然全部导入\n[否] 跳过重复的\n[取消] 什么都不做",
                                      "有 {0} 條記憶已存在。\n\n[是] 仍然全部匯入\n[否] 跳過重複的\n[取消] 什麼都不做"),
         ["MemoryImportDone"] = ("导入完成：新增 {0} 条，跳过 {1} 条。", "匯入完成：新增 {0} 條，跳過 {1} 條。"),
+        ["MemoryImportDoneCapped"] = ("导入完成：新增 {0} 条，跳过 {1} 条。现在共 {2} 条，每轮最多带 {3} 条——把最重要的几条置顶，其余按时间取舍。",
+                                      "匯入完成：新增 {0} 條，跳過 {1} 條。現在共 {2} 條，每輪最多帶 {3} 條——把最重要的幾條置頂，其餘按時間取捨。"),
         ["MemoryImportFailed"] = ("导入失败：", "匯入失敗："),
         ["MemoryImportOtherCharacter"] = ("这份记忆属于「{0}」，不是当前角色「{1}」。\n\n要照样导入吗？",
                                           "這份記憶屬於「{0}」，不是當前角色「{1}」。\n\n要照樣匯入嗎？"),
@@ -158,6 +159,9 @@ public sealed class Loc : INotifyPropertyChanged
         // 設置：生成參數
         ["ContextLen"] = ("上下文长度", "上下文長度"),
         ["ContextLenHint"] = ("越大记得越多，也越花钱", "越大記得越多，也越花錢"),
+        
+        ["ContextWarnBig"] = ("上下文越大，每轮越慢也越贵", "上下文越大，每輪越慢也越貴"),
+        ["ContextWarnClamp"] = ("超过上限，已改为 1000000", "超過上限，已改為 1000000"),
         ["MaxReply"] = ("最大回复长度", "最大回覆長度"),
         ["MaxReplyHint"] = ("单条回复的上限（token）", "單條回覆的上限（token）"),
         ["Stream"] = ("流式输出", "流式輸出"),

@@ -792,6 +792,12 @@
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextLen]}" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextLenHint]}" Style="{StaticResource RowLabel}"/>
                                     <TextBox x:Name="ContextBox" Text="8192"/>
+                                    <TextBlock x:Name="ContextWarn"
+                                               Style="{StaticResource RowLabel}"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="2,6,0,0"
+                                               Visibility="Collapsed"/>
 
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MaxReply]}" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MaxReplyHint]}" Style="{StaticResource RowLabel}"/>
