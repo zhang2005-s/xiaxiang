@@ -4154,6 +4154,151 @@ public partial class MainWindow : Window
         _loadingTts = false;
 
         ApplyTtsEngineVisibility();
+        DetectEdgeTts();
+    }
+
+    /// <summary>
+    /// 自動發現：在使用者自己的電腦上找 edge-tts。
+    /// 找到才顯示提示條——沒裝的人完全看不到，預設仍是系統語音。
+    /// 使用者按過「不用」就記下來，之後不再問。
+    /// </summary>
+    private void DetectEdgeTts()
+    {
+        if (TtsAutoEdgeBanner is null)
+        {
+            return;
+        }
+
+        // 已經按過「不用」，或已經在用命令行引擎，就不打擾
+        if (_db.GetSetting("tts_autodetect_dismissed") == "1"
+            || _tts.CurrentEngineId == TtsService.EngineCli)
+        {
+            TtsAutoEdgeBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var path = FindEdgeTts();
+        _detectedEdgeTts = path;
+
+        TtsAutoEdgeBanner.Visibility = path is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>剛偵測到的 edge-tts 路徑（按「用它」時直接用）。</summary>
+    private string? _detectedEdgeTts;
+
+    /// <summary>
+    /// 找 edge-tts.exe：先看常見安裝位置，再問 PATH。
+    /// 找不到回 null。
+    /// </summary>
+    private static string? FindEdgeTts()
+    {
+        var roots = new List<string>
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+        };
+
+        foreach (var root in roots)
+        {
+            var pythonRoot = Path.Combine(root, "Programs", "Python");
+            if (!Directory.Exists(pythonRoot))
+            {
+                pythonRoot = Path.Combine(root, "Python");
+            }
+
+            if (!Directory.Exists(pythonRoot))
+            {
+                continue;
+            }
+
+            foreach (var dir in Directory.GetDirectories(pythonRoot))
+            {
+                var candidate = Path.Combine(dir, "Scripts", "edge-tts.exe");
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        // pipx / 使用者 bin
+        var pipx = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "edge-tts.exe");
+        if (File.Exists(pipx))
+        {
+            return pipx;
+        }
+
+        // 最後問 PATH
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "where.exe",
+                Arguments = "edge-tts",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true
+            };
+
+            using var process = System.Diagnostics.Process.Start(psi);
+            if (process is not null)
+            {
+                var output = process.StandardOutput.ReadToEnd();
+                process.WaitForExit(3000);
+
+                var first = output
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(x => x.Trim())
+                    .FirstOrDefault(x => x.EndsWith("edge-tts.exe", StringComparison.OrdinalIgnoreCase));
+
+                if (first is not null && File.Exists(first))
+                {
+                    return first;
+                }
+            }
+        }
+        catch
+        {
+            // 問不到 PATH 就算了
+        }
+
+        return null;
+    }
+
+    /// <summary>按「用它」：切成命令行引擎並把模板填好。</summary>
+    private void TtsAutoEdgeUse_Click(object sender, RoutedEventArgs e)
+    {
+        var path = _detectedEdgeTts ?? FindEdgeTts();
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            if (TtsAutoEdgeBanner is not null)
+            {
+                TtsAutoEdgeBanner.Visibility = Visibility.Collapsed;
+            }
+
+            return;
+        }
+
+        var template = $"\"{path}\" --voice zh-CN-XiaoxiaoNeural --file {{text}} --write-media {{out}} --rate={{rate}} --pitch={{pitch}}";
+
+        _db.SetSetting("tts_engine", TtsService.EngineCli);
+        _db.SetSetting("tts_cli_command", template);
+        _tts.Invalidate();
+
+        // 重刷整個朗讀頁，讓引擎下拉、模板、可見性都跟上
+        LoadTtsSettings();
+    }
+
+    /// <summary>按「不用」：記下來，之後不再問。</summary>
+    private void TtsAutoEdgeDismiss_Click(object sender, RoutedEventArgs e)
+    {
+        _db.SetSetting("tts_autodetect_dismissed", "1");
+
+        if (TtsAutoEdgeBanner is not null)
+        {
+            TtsAutoEdgeBanner.Visibility = Visibility.Collapsed;
+        }
     }
 
     private bool _loadingTts;
