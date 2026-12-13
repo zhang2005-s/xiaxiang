@@ -66,8 +66,12 @@ public sealed partial class Loc : INotifyPropertyChanged
         ["TtsHttpEndpointHint"] = ("OpenAI 相容的 /audio/speech。只填到主机也行，程序会自动补 /audio/speech。", "OpenAI 相容的 /audio/speech。只填到主機也行，程式會自動補 /audio/speech。"),
         ["TtsHttpVoice"] = ("音色名", "音色名"),
         ["TtsCliCommand"] = ("命令模板", "命令範本"),
-        ["TtsCliHint"] = ("两个占位符：{text} 会换成一段文字档的路径，{out} 是命令应该写出的 wav。\n提示：Piper 这类从 stdin 读文字的工具，用 type {text} | ... 把它接起来。", "兩個佔位符：{text} 會換成一段文字檔的路徑，{out} 是命令應該寫出的 wav。\n提示：Piper 這類從 stdin 讀文字的工具，用 type {text} | ... 把它接起來。"),
-
+        ["TtsCliHint"] = ("占位符：{text} 文字档路径、{out} 要写出的音档、{rate} 语速（如 +30%）、{pitch} 音调（如 -20Hz）。\n例（edge-tts）：edge-tts --voice zh-CN-XiaoxiaoNeural --file {text} --write-media {out} --rate={rate} --pitch={pitch}", "佔位符：{text} 文字檔路徑、{out} 要寫出的音檔、{rate} 語速（如 +30%）、{pitch} 音調（如 -20Hz）。\n例（edge-tts）：edge-tts --voice zh-CN-XiaoxiaoNeural --file {text} --write-media {out} --rate={rate} --pitch={pitch}"),
+        ["TtsFetchVoices"] = ("取得音色清单", "取得音色清單"),
+        ["TtsPreview"] = ("试听", "試聽"),
+        ["TtsPreviewText"] = ("这是一段试听。语速和音调都按你现在的设定。", "這是一段試聽。語速和音調都按你現在的設定。"),
+        ["TtsVoicesFound"] = ("共 {0} 个音色，选一个就会自动改模板", "共 {0} 個音色，選一個就會自動改範本"),
+        ["TtsVoicesFailed"] = ("没取到音色清单，检查模板里的程序路径", "沒取到音色清單，檢查範本裡的程式路徑"),
         // 記憶
         ["TabMemory"] = ("记忆", "記憶"),
         ["ComposeMemory"] = ("整理记忆", "整理記憶"),

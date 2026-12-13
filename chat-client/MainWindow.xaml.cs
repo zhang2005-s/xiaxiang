@@ -4281,6 +4281,143 @@ public partial class MainWindow : Window
         _tts.Invalidate();
     }
 
+    // ── 音色清單與試聽 ────────────────────────────────────
+
+    /// <summary>
+    /// 從命令模板裡的第一個可執行檔跑「列出音色」。
+    /// 目前針對 edge-tts：它支援 --list-voices，輸出每行一個音色。
+    /// 其他工具沒這個參數就單純失敗，不影響朗讀。
+    /// </summary>
+    private async void TtsFetchVoices_Click(object sender, RoutedEventArgs e)
+    {
+        if (TtsFetchHint is null || TtsCliVoiceBox is null || TtsCliCommandBox is null)
+        {
+            return;
+        }
+
+        var template = TtsCliCommandBox.Text.Trim();
+        var exe = FirstQuotedOrToken(template);
+        if (string.IsNullOrWhiteSpace(exe) || !File.Exists(exe))
+        {
+            TtsFetchHint.Text = Loc.Instance.T("TtsVoicesFailed");
+            return;
+        }
+
+        TtsFetchHint.Text = Loc.Instance.T("MemoryComposing");
+
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = exe,
+                Arguments = "--list-voices",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8
+            };
+
+            using var process = System.Diagnostics.Process.Start(psi);
+            if (process is null)
+            {
+                TtsFetchHint.Text = Loc.Instance.T("TtsVoicesFailed");
+                return;
+            }
+
+            var output = await process.StandardOutput.ReadToEndAsync();
+            await Task.Run(() => process.WaitForExit(15000));
+
+            // 每行長這樣：zh-CN-XiaoxiaoNeural  Female  News, Novel  Warm
+            var voices = output
+                .Split('\n')
+                .Select(line => line.Trim())
+                .Where(line => line.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+                .Select(line => line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct()
+                .ToList();
+
+            if (voices.Count == 0)
+            {
+                TtsFetchHint.Text = Loc.Instance.T("TtsVoicesFailed");
+                return;
+            }
+
+            _loadingTts = true;
+            TtsCliVoiceBox.ItemsSource = voices;
+            var current = CurrentCliVoice(template);
+            TtsCliVoiceBox.SelectedIndex = Math.Max(0, voices.IndexOf(current ?? ""));
+            _loadingTts = false;
+
+            TtsFetchHint.Text = string.Format(Loc.Instance.T("TtsVoicesFound"), voices.Count);
+        }
+        catch
+        {
+            TtsFetchHint.Text = Loc.Instance.T("TtsVoicesFailed");
+        }
+    }
+
+    /// <summary>選了音色就把模板裡的 --voice 換掉；沒有這個參數就補在命令後面。</summary>
+    private void TtsCliVoice_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingTts || TtsCliVoiceBox?.SelectedItem is not string voice || TtsCliCommandBox is null)
+        {
+            return;
+        }
+
+        var template = TtsCliCommandBox.Text;
+        var replaced = System.Text.RegularExpressions.Regex.Replace(
+            template, @"--voice\s+\S+", "--voice " + voice);
+
+        if (replaced == template && !template.Contains("--voice", StringComparison.OrdinalIgnoreCase))
+        {
+            replaced = template.TrimEnd() + " --voice " + voice;
+        }
+
+        TtsCliCommandBox.Text = replaced;
+        _db.SetSetting("tts_cli_command", replaced);
+        _tts.Invalidate();
+    }
+
+    /// <summary>試聽：用現在的引擎、音色、語速念一句固定的話。</summary>
+    private async void TtsPreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_tts.IsAvailable)
+        {
+            MessageBox.Show(Loc.Instance.T("TtsUnavailable"), Loc.Instance.T("TtsPreview"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await _tts.SpeakAsync(Loc.Instance.T("TtsPreviewText"), TtsVoice());
+    }
+
+    /// <summary>模板裡第一個 token（可能是引號包起來的路徑）。</summary>
+    private static string? FirstQuotedOrToken(string template)
+    {
+        var text = template.Trim();
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        if (text[0] == '"')
+        {
+            var end = text.IndexOf('"', 1);
+            return end > 1 ? text.Substring(1, end - 1) : null;
+        }
+
+        var space = text.IndexOf(' ');
+        return space > 0 ? text[..space] : text;
+    }
+
+    /// <summary>模板裡現在用的 --voice 值。</summary>
+    private static string? CurrentCliVoice(string template)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(template, @"--voice\s+(\S+)");
+        return match.Success ? match.Groups[1].Value : null;
+    }
     /// <summary>读这一条（右键菜单）。</summary>
     private async void SpeakMessage_Click(object sender, RoutedEventArgs e)
     {

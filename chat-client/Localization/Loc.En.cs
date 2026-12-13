@@ -56,8 +56,12 @@ public sealed partial class Loc
         ["TtsHttpEndpointHint"] = "An OpenAI-compatible /audio/speech. A bare host works too — /audio/speech is appended automatically.",
         ["TtsHttpVoice"] = "Voice name",
         ["TtsCliCommand"] = "Command template",
-        ["TtsCliHint"] = "Two placeholders: {text} becomes a text file path, {out} is where the wav is expected.",
-        ["TabMemory"] = "Memory",
+        ["TtsCliHint"] = "Placeholders: {text} text file, {out} audio file to write, {rate} speed (e.g. +30%), {pitch} pitch (e.g. -20Hz). Example: edge-tts --file {text} --write-media {out} --rate={rate} --pitch={pitch}",
+        ["TtsFetchVoices"] = "Fetch voice list",
+        ["TtsPreview"] = "Preview",
+        ["TtsPreviewText"] = "This is a preview, using your current speed and pitch.",
+        ["TtsVoicesFound"] = "{0} voices found — picking one rewrites the template",
+        ["TtsVoicesFailed"] = "Could not read the voice list — check the program path in the template",        ["TabMemory"] = "Memory",
 
         // 记忆
         ["ComposeMemory"] = "Compose memory",

@@ -42,15 +42,23 @@ public sealed class CliTtsEngine : ITtsEngine
 
         var id = Guid.NewGuid().ToString("N");
         var textFile = Path.Combine(Path.GetTempPath(), $"xiaxiang-cli-{id}.txt");
-        var outFile = Path.Combine(Path.GetTempPath(), $"xiaxiang-cli-{id}.wav");
+        var outFile = Path.Combine(Path.GetTempPath(), $"xiaxiang-cli-{id}.audio");
 
         try
         {
             await File.WriteAllTextAsync(textFile, request.Text, new UTF8Encoding(false), cancellationToken);
 
+            // 語速換成百分比、音調換成 Hz——edge-tts 這類工具吃這種格式
+            var rateValue = (int)Math.Round((Math.Clamp(request.Speed, 0.5, 2.0) - 1) * 100);
+            var rateText = (rateValue >= 0 ? "+" : "") + rateValue + "%";
+            var pitchValue = Math.Clamp(request.Pitch, -50, 50) * 2;
+            var pitchText = (pitchValue >= 0 ? "+" : "") + pitchValue + "Hz";
+
             var command = _template
                 .Replace("{text}", textFile, StringComparison.OrdinalIgnoreCase)
-                .Replace("{out}", outFile, StringComparison.OrdinalIgnoreCase);
+                .Replace("{out}", outFile, StringComparison.OrdinalIgnoreCase)
+                .Replace("{rate}", rateText, StringComparison.OrdinalIgnoreCase)
+                .Replace("{pitch}", pitchText, StringComparison.OrdinalIgnoreCase);
 
             var psi = new ProcessStartInfo
             {
@@ -89,7 +97,10 @@ public sealed class CliTtsEngine : ITtsEngine
             }
 
             var bytes = await File.ReadAllBytesAsync(outFile, cancellationToken);
-            return await _player.PlayAsync(bytes, "wav");
+
+            // 命令行工具不一定吐 wav：edge-tts 給的是 mp3，看檔頭決定
+            var ext = TtsAudioPlayer.GuessExtension(bytes);
+            return await _player.PlayAsync(bytes, ext);
         }
         catch
         {
