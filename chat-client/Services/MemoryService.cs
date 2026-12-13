@@ -170,7 +170,7 @@ public static class MemoryService
             }
         }
 
-        // 模型輸出被 max_tokens 截斷時，最後一條通常是半句，留著會變成殘缺記憶
+        // 模型输出被 max_tokens 截断时，最後一条通常是半句，留著会变成残缺记忆
         if (result.Count > 0)
         {
             var last = result[^1];

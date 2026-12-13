@@ -274,12 +274,12 @@ public sealed class Loc : INotifyPropertyChanged
         ["TestingNow"] = ("正在连线 ", "正在連線 "),
 
         // 對話操作
-        ["ConfirmDeleteMessage"] = ("删除这条讯息？这一步不能复原。", "刪除這條訊息？這一步不能復原。"),
+        ["ConfirmDeleteMessage"] = ("删除这条消息？这一步不能复原。", "刪除這條訊息？這一步不能復原。"),
         ["DeleteMessageTitle"] = ("删除消息", "刪除訊息"),
         ["ConfirmClearChat"] = ("清空这个角色的这段对话？\n角色本身保留，这段对话不能复原。", "清空這個角色的這段對話？\n角色本身保留，這段對話不能復原。"),
         ["ClearChatTitle"] = ("清空对话", "清空對話"),
         ["ConfirmDeleteCharacter"] = ("删除角色？它的对话也会一起删掉，不能复原。", "刪除角色？它的對話也會一起刪掉，不能復原。"),
-        ["ConfirmDeleteChat"] = ("删除这条对话？讯息会一起删掉，不能复原。", "刪除這條對話？訊息會一起刪掉，不能復原。"),
+        ["ConfirmDeleteChat"] = ("删除这条对话？消息会一起删掉，不能复原。", "刪除這條對話？訊息會一起刪掉，不能復原。"),
         ["DeleteChatTitle"] = ("删除对话", "刪除對話"),
         ["RenamingChat"] = ("对话名称", "對話名稱"),
         ["CopyFailed"] = ("复制失败，剪贴板被其他程式占用", "複製失敗，剪貼簿被其他程式佔用"),

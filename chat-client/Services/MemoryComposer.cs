@@ -333,10 +333,10 @@ public static class MemoryComposer
         a.CacheMiss + b.CacheMiss);
 
     /// <summary>
-    /// 兩段式：副腦抽取（不帶記憶、不帶人格）→ 前腦審核（認識角色與用戶）。
+    /// 两段式：副脑抽取（不带记忆、不带人格）→ 前脑审核（认识角色与用户）。
     ///
-    /// 這是「雙腦」真正的樣子：副腦只負責撈事實，判斷值不值得記是前腦的事。
-    /// 代價是一次整理要花兩次調用。
+    /// 这是「双脑」真正的样子：副脑只负责捞事实，判断值不值得记是前脑的事。
+    /// 代价是一次整理要花两次调用。
     /// </summary>
     public static async Task<Result> ComposeTwoStageAsync(
         Db db,
@@ -359,7 +359,7 @@ public static class MemoryComposer
                    .ToList(),
             card.Name, userNameSafe);
 
-        // ── 第一段：副腦抽取 ──
+        // ── 第一段：副脑抽取 ──
         var extract = await ExtractAsync(
             llm, card, userNameSafe, history,
             MemoryService.BuildExtractPrompt(knownWorld), extractModel, cancellationToken);
@@ -378,7 +378,7 @@ public static class MemoryComposer
             return new Result(0, 0, 0, extract.LastRaw, extractUsage, null, extractModel.ModelId, "");
         }
 
-        // ── 第二段：前腦審核 ──
+        // ── 第二段：前脑审核 ──
         var reviewPrompt = MemoryService.BuildReviewPrompt(candidates);
         var reviewRequest = new ChatRequest(
             reviewModel.Endpoint,
@@ -402,7 +402,7 @@ public static class MemoryComposer
         }
         catch (Exception ex)
         {
-            // 審核掛了但抽取成功：不冒險入庫，回報錯誤讓使用者決定
+            // 审核挂了但抽取成功：不冒险入库，回报错误让用户决定
             return new Result(0, 0, candidates.Count, extract.LastRaw, extractUsage,
                 ex.Message, reviewModel.ModelId, reviewPrompt);
         }
@@ -430,8 +430,8 @@ public static class MemoryComposer
     }
 
     /// <summary>
-    /// 單階段：一個模型，既抽又判。召回比兩段式高，但雜訊也多。
-    /// 手動整理走這條（要的是「別漏」，不是「別髒」）。
+    /// 单阶段：一个模型，既抽又判。召回比两段式高，但杂讯也多。
+    /// 手动整理走这条（要的是「别漏」，不是「别脏」）。
     /// </summary>
     public static async Task<Result> ComposeAsync(
         Db db,

@@ -20,7 +20,7 @@ public class Db
     private readonly string _connectionString;
 
     /// <summary>
-    /// 旧版资料夹叫过 AiChatClient、后来叫 Reverie，现在叫 Xiaxiang。
+    /// 旧版文件夹叫过 AiChatClient、后来叫 Reverie，现在叫 Xiaxiang。
     /// 第一次用新名字启动时把资料复制过来——复制而不是搬，旧的留着当备份。
     /// </summary>
     private static void MigrateLegacyDataIfNeeded(string target)
@@ -61,7 +61,7 @@ public class Db
             }
             catch (IOException)
             {
-                // 搬不过去就让使用者从旧资料夹手动处理，不要因此开不了程式
+                // 搬不过去就让用户从旧文件夹手动处理，不要因此开不了程式
             }
 
             return; // 只搬最近的那一份，不要叠加上去
@@ -71,7 +71,7 @@ public class Db
 
     public Db(string? dataDirectory = null)
     {
-        // 測試與截圖用：可以用環境變數指定另一份資料夾，不碰真實的庫
+        // 测试与截图用：可以用环境变数指定另一份文件夹，不碰真实的库
         var overrideDir = Environment.GetEnvironmentVariable("XIAXIANG_DATA_DIR");
         if (string.IsNullOrWhiteSpace(overrideDir))
         {
@@ -98,7 +98,7 @@ public class Db
         var conn = new SqliteConnection(_connectionString);
         conn.Open();
         using var pragma = conn.CreateCommand();
-        // secure_delete：改寫或刪除後，舊內容在頁裡被清零，不會留下明文殘影
+        // secure_delete：改写或删除後，旧内容在页里被清零，不会留下明文残影
         pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;";
         pragma.ExecuteNonQuery();
         return conn;
@@ -447,7 +447,7 @@ public class Db
         return list;
     }
 
-    /// <summary>把一條對話掛到另一個角色底下（訊息不動，只換歸屬）。</summary>
+    /// <summary>把一条对话挂到另一个角色底下（消息不动，只换归属）。</summary>
     public void MoveChat(string chatId, string targetCharacterId)
     {
         using var conn = Open();
@@ -458,7 +458,7 @@ public class Db
         cmd.ExecuteNonQuery();
     }
 
-    /// <summary>這條對話屬於哪個角色。</summary>
+    /// <summary>这条对话属于 於哪个角色。</summary>
     public string? GetChatCharacterId(string chatId)
     {
         using var conn = Open();
@@ -502,7 +502,7 @@ public class Db
         tx.Commit();
     }
 
-    /// <summary>匯入舊對話用：可以指定時間，讓聊天記錄保持原本的順序與時間。</summary>
+    /// <summary>汇入旧对话用：可以指定时间，让聊天记录保持原本的顺序与时间。</summary>
     public string AddMessageAt(string chatId, string role, string content, long createdAt)
     {
         var id = Guid.NewGuid().ToString("N");
@@ -764,7 +764,7 @@ public class Db
         return list;
     }
 
-    // ── 身份（使用者自己的人设）────────────────────────
+    // ── 身份（用户自己的人设）────────────────────────
 
     public List<Persona> GetPersonas()
     {
@@ -948,13 +948,13 @@ public class Db
         SetSetting("memmark_id_" + chatId, messageId);
     public void SetMemoryMark(string chatId, int messageCount) =>
         SetSetting("memmark_" + chatId, messageCount.ToString());
-    /// <summary>讀敏感設定（API Key 等）：資料庫裡是密文，這裡解密後回傳明文。</summary>
+    /// <summary>读敏感设定（API Key 等）：资料库里是密文，这里解密後回传明文。</summary>
     public string GetSecret(string key) => Services.SecretStore.Unprotect(GetSetting(key));
 
-    /// <summary>寫敏感設定：明文進來，密文存檔。</summary>
+    /// <summary>写敏感设定：明文进来，密文存档。</summary>
     public void SetSecret(string key, string plain) => SetSetting(key, Services.SecretStore.Protect(plain));
 
-    /// <summary>把舊的明文設定就地加密（只做一次，之後就是密文）。</summary>
+    /// <summary>把旧的明文设定就地加密（只做一次，之後就是密文）。</summary>
     public void MigrateSecrets()
     {
         var changed = false;
@@ -978,10 +978,10 @@ public class Db
     }
 
     /// <summary>
-    /// 加密只改寫「資料列」，舊明文還可能留在 WAL 與已刪除的頁裡。
-    /// checkpoint + VACUUM 才能真的從磁碟抹掉。
+    /// 加密只改写「资料列」，旧明文还可能留在 WAL 与已删除的页里。
+    /// checkpoint + VACUUM 才能真的从磁碟抹掉。
     /// </summary>
-    /// <summary>舊庫補 source_message_id：沒有這一列的話，記憶追溯不到是哪條訊息來的。</summary>
+    /// <summary>旧库补 source_message_id：没有这一列的话，记忆追溯不到是哪条消息来的。</summary>
     private void EnsureMemorySourceColumn(SqliteConnection conn)
     {
         using var check = conn.CreateCommand();
@@ -1013,7 +1013,7 @@ public class Db
             vacuum.ExecuteNonQuery();
         }
 
-        // VACUUM 的結果會先進 WAL，再 checkpoint 一次才真的落回主檔
+        // VACUUM 的结果会先进 WAL，再 checkpoint 一次才真的落回主档
         using (var wal2 = conn.CreateCommand())
         {
             wal2.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
@@ -1055,8 +1055,8 @@ public class Db
         using var conn = Open();
         using var cmd = conn.CreateCommand();
         // 排序刻意只看 pinned 与「角色本身的建立时间」。
-        // 之前用「最后讯息时间」排，结果开一条新对话（塞入开场白）就把角色顶到最上面，
-        // 使用者看到的是「卡片会乱跳」。时间仍然显示，只是不参与排序。
+        // 之前用「最后消息时间」排，结果开一条新对话（塞入开场白）就把角色顶到最上面，
+        // 用户看到的是「卡片会乱跳」。时间仍然显示，只是不参与排序。
         cmd.CommandText = """
             SELECT c.id, c.name, c.avatar_path, c.pinned,
                    coalesce((SELECT max(m.created_at)
@@ -1154,7 +1154,7 @@ public class Db
         cmd.ExecuteNonQuery();
     }
 
-    /// <summary>清掉一条对话串里的所有讯息（角色本身保留）。</summary>
+    /// <summary>清掉一条对话串里的所有消息（角色本身保留）。</summary>
     public void ClearChat(string chatId)
     {
         using var conn = Open();

@@ -175,7 +175,7 @@
         </Style>
 
 
-        <!-- 人物設定面板的頁籤：比 NavItem 緊湊，四個才塞得下 -->
+        <!-- 人物设定面板的页签：比 NavItem 紧凑，四个才塞得下 -->
         <Style x:Key="PanelTab" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
             <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
@@ -1342,7 +1342,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <!-- 左：書 -->
+                        <!-- 左：书 -->
                         <Grid Grid.Column="0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -1390,7 +1390,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <!-- 右：條目 -->
+                        <!-- 右：条目 -->
                         <Grid Grid.Column="2">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -1506,7 +1506,7 @@
                 </Grid>
             </Border>
         </Grid>
-        <!-- ── 移動對話：選角色（覆蓋層）── -->
+        <!-- ── 移动对话：选角色（覆盖层）── -->
         <Grid Grid.RowSpan="4" Grid.ColumnSpan="5" x:Name="MoveChatLayer" Panel.ZIndex="100" Visibility="Collapsed">
             <Rectangle Fill="#B0000000" MouseLeftButtonDown="CloseMoveChat_Click"/>
 

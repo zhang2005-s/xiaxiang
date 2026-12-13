@@ -197,7 +197,7 @@ public partial class MainWindow : Window
         ShowKeyPrompt(Loc.Instance.T("KeyFirst"), Loc.Instance.T("KeyFirstHint"));
     }
 
-    /// <summary>把使用者带到金钥输入框；动作只有一个，不做多步向导。</summary>
+    /// <summary>把用户带到金钥输入框；动作只有一个，不做多步向导。</summary>
     private void ShowKeyPrompt(string title, string detail)
     {
         if (ConnPanel is null)
@@ -467,9 +467,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 匯入酒館聊天記錄（.jsonl / .json）：開一條新對話，把訊息按原時間倒進去。
+    /// 汇入酒馆聊天记录（.jsonl / .json）：开 𫔭一条新对话，把消息按原时间倒进去。
     /// </summary>
-    // ── 移動對話到另一個角色 ───────────────────────────
+    // ── 移动对话到另一个角色 ───────────────────────────
 
     private void MoveChat_Click(object sender, RoutedEventArgs e)
     {
@@ -515,7 +515,7 @@ public partial class MainWindow : Window
 
         _db.MoveChat(chatId, target.Id);
 
-        // 目標角色展開，並記住這條對話
+        // 目标角色展开 𫔭，并记住这条对话
         _expanded.Add(target.Id);
         SaveExpanded();
         _db.SetSetting("last_chat_" + target.Id, chatId);
@@ -575,7 +575,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 左欄入口：不指定角色。先按檔名找同名角色，沒有就建一個只有名字的空角色再匯入。
+    /// 左栏入口：不指定角色。先按档名找同名角色，没有就建一个只有名字的空角色再汇入。
     /// </summary>
     private void ImportChatLogToolbar_Click(object sender, RoutedEventArgs e)
     {
@@ -612,7 +612,7 @@ public partial class MainWindow : Window
 
         var name = Path.GetFileNameWithoutExtension(dialog.FileName);
 
-        // 找同名角色；沒有就建一個空壳（只有名字，设定之后可以补）
+        // 找同名角色；没有就建一个空壳（只有名字，设定之后可以补）
         var existing = _db.GetAllCharacters().FirstOrDefault(c => c.Name == name);
         string characterId;
         if (existing is null)
@@ -645,7 +645,7 @@ public partial class MainWindow : Window
         WriteChatLog(characterId, entries, name);
     }
 
-    /// <summary>把解析好的記錄寫成一條新對話，並切過去。</summary>
+    /// <summary>把解析好的记录写成一条新对话，并切过去。</summary>
     private void WriteChatLog(string characterId, List<Services.ChatLogImporter.Entry> entries, string title)
     {
         var chatId = _db.CreateChat(characterId);
@@ -1068,7 +1068,7 @@ public partial class MainWindow : Window
         return _db.GetChats(characterId).Any(c => c.Id == saved) ? saved : null;
     }
 
-    /// <summary>把某一条对话的讯息载进画面。</summary>
+    /// <summary>把某一条对话的消息载进画面。</summary>
     private void LoadChat(string chatId)
     {
         _chatId = chatId;
@@ -1107,8 +1107,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 圓形頭像：把圖塞進 Border 的 Background（ImageBrush），
-    /// 而不是塞 Image——Border 的 CornerRadius 不會裁切子元素，Image 會露出方形邊角。
+    /// 圆形头像：把图塞进 Border 的 Background（ImageBrush），
+    /// 而不是塞 Image——Border 的 CornerRadius 不会裁切子元素，Image 会露出方形边角。
     /// </summary>
     private static bool ApplyRoundAvatar(Border border, TextBlock initial, string? path)
     {
@@ -1327,7 +1327,7 @@ public partial class MainWindow : Window
         }
     }
 
-    // ── 讯息操作 ─────────────────────────────────────────
+    // ── 消息操作 ─────────────────────────────────────────
 
     private void MessageList_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
@@ -1439,7 +1439,7 @@ public partial class MainWindow : Window
         await GenerateReplyAsync();
     }
 
-    /// <summary>最后一条是自己的讯息、而且没有在生成时，才显示「重新生成回复」。</summary>
+    /// <summary>最后一条是自己的消息、而且没有在生成时，才显示「重新生成回复」。</summary>
     private void UpdateTailAffordance()
     {
         if (TailRegenerateButton is null)
@@ -1612,7 +1612,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>把目前角色的资料填进面板：头像／名字／标签，以及三个页签的内容。</summary>
-    // ── 左欄分頁：角色 / 世界书 ──────────────────────────
+    // ── 左栏分页：角色 / 世界书 ──────────────────────────
 
 
     // ── 标题列导航 ──────────────────────────────────────
@@ -1885,14 +1885,14 @@ public partial class MainWindow : Window
         WbLoadEntries();
     }
 
-    /// <summary>出錯時用對話框：只寫在底部小字裡，使用者會以為「按了沒反應」。</summary>
+    /// <summary>出错时用对话框：只写在底部小字里，用户会以为「按了没反应」。</summary>
     private void WbWarn(string message)
     {
         WbHint.Text = message;
         MessageBox.Show(message, Loc.Instance.Pick("世界书", "世界書"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
-    /// <summary>清單顯示用：關鍵字 + 內容開頭。</summary>
+    /// <summary>清单显示用：关键字 + 内容开 𫔭头。</summary>
     private sealed class WorldEntryRow
     {
         public WorldEntryRow(WorldEntry entry) => Entry = entry;
@@ -1912,7 +1912,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>配置頁籤：列出所有世界書，勾選即綁定到這張卡。</summary>
+    /// <summary>配置页签：列出所有世界书，勾选即绑定到这张卡。</summary>
     private void BuildWorldBindings()
     {
         if (WorldBindingsPanel is null || _card is null)
@@ -2204,7 +2204,7 @@ public partial class MainWindow : Window
         LoadSidebar();
     }
 
-    /// <summary>用目前的讯息历史请模型回一段；重新生成也走这里。</summary>
+    /// <summary>用目前的消息历史请模型回一段；重新生成也走这里。</summary>
     private async Task GenerateReplyAsync()
     {
         if (_card is null || _busy)
@@ -2343,7 +2343,7 @@ public partial class MainWindow : Window
 
     // ── 头像备份与还原 ─────────────────────────────────
 
-    /// <summary>原图备份放在同一个资料夹，档名后面加 .orig。</summary>
+    /// <summary>原图备份放在同一个文件夹，档名后面加 .orig。</summary>
     private static string OriginalAvatarBackupPath(string avatarPath) => avatarPath + ".orig.png";
 
     /// <summary>第一次换头像前，先把卡片原本的图留一份。</summary>
@@ -2716,7 +2716,7 @@ public partial class MainWindow : Window
         SaveProviderPresets();
         RenderProviderPresets();
     }
-    // ── 身份（使用者的人设）──────────────────────────────
+    // ── 身份（用户的人设）──────────────────────────────
 
     private Persona? _persona;
 
@@ -2801,7 +2801,7 @@ public partial class MainWindow : Window
         IdentityAvatarInitial.Visibility = Visibility.Visible;
     }
 
-    /// <summary>点头像换一张：复制到资料夹的 avatars 底下，资料库只记路径。</summary>
+    /// <summary>点头像换一张：复制到文件夹的 avatars 底下，资料库只记路径。</summary>
     private void IdentityAvatar_Click(object sender, MouseButtonEventArgs e)
     {
         if (_persona is null)

@@ -88,7 +88,7 @@ public static class PromptBuilder
     }
 
     /// <summary>
-    /// 删掉中间某条讯息后，可能出现连续两条同角色（例如两条 user）。
+    /// 删掉中间某条消息后，可能出现连续两条同角色（例如两条 user）。
     /// 合并成一段，避免模型看到空的一轮。
     /// </summary>
     private static List<ChatTurn> MergeAdjacentSameRole(List<ChatTurn> turns)

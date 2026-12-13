@@ -6,10 +6,10 @@ using AiChatClient.Models;
 namespace AiChatClient.Services;
 
 /// <summary>
-/// 世界書匯入。支援兩種格式：
-///  1. 自製格式：{ "name": "...", "entries": [ { keys, content, always } ] }
-///  2. SillyTavern World Info：entries 是「以 uid 為鍵的物件」，
-///     關鍵字在 key 陣列、常駐是 constant、停用是 disable、標題是 comment。
+/// 世界书汇入。支援两种格式：
+///  1. 自制格式：{ "name": "...", "entries": [ { keys, content, always } ] }
+///  2. SillyTavern World Info：entries 是「以 uid 为键的物件」，
+///     关键字在 key 阵列、常驻是 constant、停用是 disable、标题是 comment。
 /// </summary>
 public static class WorldBookImporter
 {
@@ -56,7 +56,7 @@ public static class WorldBookImporter
             var order = ReadInt(item, "order");
             var stPosition = ReadInt(item, "position");
 
-            // 酒館：0 = 角色設定之前（系統級）、4 = 指定深度插入（對話級）、其餘視為角色級
+            // 酒馆：0 = 角色设定之前（系统级）、4 = 指定深度插入（对话级）、其余 馀视为角色级
             var position = stPosition switch
             {
                 0 => 0,
@@ -70,7 +70,7 @@ public static class WorldBookImporter
         return bookId;
     }
 
-    /// <summary>entries 可能是陣列，也可能是以 uid 為鍵的物件（SillyTavern）。</summary>
+    /// <summary>entries 可能是阵列，也可能是以 uid 为键的物件（SillyTavern）。</summary>
     private static IEnumerable<JsonElement> EnumerateEntries(JsonElement entries)
     {
         if (entries.ValueKind == JsonValueKind.Array)
@@ -98,7 +98,7 @@ public static class WorldBookImporter
         }
     }
 
-    /// <summary>關鍵字：ST 用 key 陣列，自製格式用 keys 字串。</summary>
+    /// <summary>关键字：ST 用 key 阵列，自制格式用 keys 字串。</summary>
     private static string ReadKeys(JsonElement item)
     {
         if (item.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.Array)

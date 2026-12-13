@@ -79,7 +79,7 @@ public static class DataExport
                 source.BackupDatabase(target);
             }
 
-            // 连线池会把档案握着，清掉才能压缩
+            // 连线池会把文件握着，清掉才能压缩
             SqliteConnection.ClearAllPools();
 
             var avatarDir = Path.Combine(db.DataDirectory, "avatars");

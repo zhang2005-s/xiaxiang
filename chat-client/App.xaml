@@ -75,7 +75,7 @@
             <Setter Property="MinHeight" Value="36"/>
         </Style>
 
-        <!-- 选择用胶囊（取代下拉选单，避免系统样式破坏深色介面） -->
+        <!-- 选择用胶囊（取代下拉选单，避免系统样式破坏 坯深色介面） -->
         <Style x:Key="Pill" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
             <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>

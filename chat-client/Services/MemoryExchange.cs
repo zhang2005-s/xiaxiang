@@ -9,7 +9,7 @@ namespace AiChatClient.Services;
 /// <summary>
 /// 记忆的交换格式（reverie-memory）。
 ///
-/// 刻意不套世界书的 JSON：世界书是作者的设定，记忆是使用者自己的经历。
+/// 刻意不套世界书的 JSON：世界书是作者的设定，记忆是用户自己的经历。
 /// 用同一个格式，等于把私事变成别人世界书里的「设定」——所以宁可自己定义一份。
 /// </summary>
 public static class MemoryExchange

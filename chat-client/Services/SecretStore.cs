@@ -31,7 +31,7 @@ public static class SecretStore
         return Prefix + Convert.ToBase64String(encrypted);
     }
 
-    /// <summary>解不開（換了使用者、檔案搬過機器）就回傳空字串，不要拋。</summary>
+    /// <summary>解不开 𫔭（换了用户、文件搬过机器）就回传空字串，不要抛。</summary>
     public static string Unprotect(string? stored)
     {
         if (string.IsNullOrEmpty(stored))

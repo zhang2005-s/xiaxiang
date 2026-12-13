@@ -57,7 +57,7 @@ public class ChatMessage : INotifyPropertyChanged
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-/// <summary>供应商预设：把使用者调好的一组连线设定存起来，之后一键切回。</summary>
+/// <summary>供应商预设：把用户调好的一组连线设定存起来，之后一键切回。</summary>
 public record ProviderPreset(
     string Id,
     string Name,
@@ -65,7 +65,7 @@ public record ProviderPreset(
     string Endpoint,
     string ModelId,
     string ApiKey);
-/// <summary>使用者的身份（人设）。角色是「她」，身份是「你」。</summary>
+/// <summary>用户的身份（人设）。角色是「她」，身份是「你」。</summary>
 /// <summary>世界书：一组可被角色卡绑定的设定条目。</summary>
 public record WorldBook(string Id, string Name, string Note);
 
@@ -219,7 +219,7 @@ public class GenSettings : INotifyPropertyChanged
         set { _personaDescription = value; OnPropertyChanged(); }
     }
 
-    /// <summary>true = 多句一答（一次回复可以拆成几条讯息）。</summary>
+    /// <summary>true = 多句一答（一次回复可以拆成几条消息）。</summary>
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

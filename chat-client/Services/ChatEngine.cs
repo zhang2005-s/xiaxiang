@@ -78,7 +78,7 @@ public sealed class ChatEngine
         }
     }
 
-    /// <summary>把回复写进资料库，回传讯息 id。</summary>
+    /// <summary>把回复写进资料库，回传消息 id。</summary>
     public string SaveAssistant(string chatId, string text, Usage? usage) =>
         _db.AddMessage(chatId, "assistant", text, SerializeUsage(usage));
 
