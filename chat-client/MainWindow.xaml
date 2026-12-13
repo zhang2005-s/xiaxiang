@@ -1,0 +1,1578 @@
+<Window x:Class="AiChatClient.MainWindow"
+        xmlns:loc="clr-namespace:AiChatClient.Localization"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Source={x:Static loc:Loc.Instance}, Path=[AppName]}"
+        Height="820" Width="1060"
+        MinHeight="560" MinWidth="720"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        Background="{StaticResource BgBrush}"
+        FontFamily="Microsoft YaHei UI">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <!-- 讯息气泡：使用者靠右、角色靠左 -->
+        <Style x:Key="Bubble" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="15,11"/>
+            <Setter Property="MaxWidth" Value="640"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Role}" Value="User">
+                    <Setter Property="Background" Value="{StaticResource UserBubbleBrush}"/>
+                    <Setter Property="HorizontalAlignment" Value="Right"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Role}" Value="System">
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                    <Setter Property="Padding" Value="0,4"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="MessageTemplate">
+            <Grid Margin="0,5">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource Bubble}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                                    <Setter Property="FontSize" Value="15"/>
+                                    <Setter Property="LineHeight" Value="24"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Role}" Value="System">
+                                            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                                            <Setter Property="FontSize" Value="12"/>
+                                            <Setter Property="LineHeight" Value="20"/>
+                                            <Setter Property="TextAlignment" Value="Center"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding TimeLabel}" FontSize="10" Margin="0,6,0,0"
+                                   HorizontalAlignment="Right"
+                                   Foreground="{StaticResource MutedBrush}"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Grid.Row="1" Text="{Binding UsageText}" FontSize="10" Margin="6,3,6,0"
+                           HorizontalAlignment="Left">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <!--
+                                注意：不能用 Collapsed。Collapsed 会让列高改变，
+                                游标刚好在边界时就会「显示→变高→游标跑出→隐藏→变矮」反复抽搐。
+                                这里固定预留高度，只切换看不看得见。
+                            -->
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasUsage}" Value="True">
+                                    <Setter Property="Visibility" Value="Hidden"/>
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Grid}}"
+                                                   Value="True"/>
+                                        <Condition Binding="{Binding HasUsage}" Value="True"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="2,0,0,6"/>
+        </Style>
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,18,0,10"/>
+        </Style>
+
+        <!-- 设定左侧分类：像资料夹树的一列 -->
+        <Style x:Key="NavItem" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Row" CornerRadius="8" Padding="12,10" Background="Transparent">
+                            <Grid>
+                                <Rectangle x:Name="Hover" RadiusX="8" RadiusY="8" Opacity="0"
+                                           Fill="{StaticResource SurfaceAltBrush}"/>
+                                <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="Glyph" Grid.Column="0" Text="▸" FontSize="20"
+                                           Margin="0,0,10,0" VerticalAlignment="Center"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"
+                                                  TextElement.FontSize="{TemplateBinding FontSize}"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Hover"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.15"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Hover"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.15"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Row" Property="Background"
+                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                                <Setter TargetName="Glyph" Property="Foreground"
+                                        Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+
+        <!-- 人物設定面板的頁籤：比 NavItem 緊湊，四個才塞得下 -->
+        <Style x:Key="PanelTab" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Row" CornerRadius="7" Padding="11,6" Background="Transparent">
+                            <Grid>
+                                <Rectangle x:Name="Hover" RadiusX="7" RadiusY="7" Opacity="0"
+                                           Fill="{StaticResource SurfaceAltBrush}"/>
+                                <ContentPresenter VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"
+                                                  TextElement.FontSize="{TemplateBinding FontSize}"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Hover"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.15"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Hover"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.15"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Row" Property="Background"
+                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- 角色卡右键菜单：深色、编号、最后一项红字 -->
+        <Style TargetType="ContextMenu">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{StaticResource SurfaceBrush}"
+                                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="8" Padding="4" MinWidth="180">
+                            <StackPanel IsItemsHost="True"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="MenuItem">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Row" CornerRadius="6" Padding="12,8" Background="Transparent">
+                            <ContentPresenter
+                                ContentSource="Header"
+                                TextElement.Foreground="{TemplateBinding Foreground}"
+                                TextElement.FontFamily="{TemplateBinding FontFamily}"
+                                TextElement.FontSize="{TemplateBinding FontSize}"
+                                TextElement.FontWeight="{TemplateBinding FontWeight}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Row" Property="Background"
+                                        Value="{StaticResource SurfaceAltBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 菜单分隔线：一条很淡的横线 -->
+        <Style x:Key="MenuSeparator" TargetType="Separator">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Margin="10,6" Background="#26FFFFFF"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <ContextMenu x:Key="MessageMenu">
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Copy]}" Click="CopyMessage_Click"/>
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Regenerate]}" Click="RegenerateMessage_Click"/>
+            <Separator Style="{StaticResource MenuSeparator}"/>
+            <MenuItem Click="DeleteMessage_Click">
+                <MenuItem.Header>
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteMessage]}" Foreground="#FFE07070"
+                               FontWeight="Bold" FontSize="13"
+                               FontFamily="Microsoft YaHei UI"/>
+                </MenuItem.Header>
+            </MenuItem>
+        </ContextMenu>
+
+        <ContextMenu x:Key="ChatMenu">
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[RenameChat]}" Click="RenameChat_Click"/>
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[MoveChatMenu]}" Click="MoveChat_Click"/>
+            <Separator Style="{StaticResource MenuSeparator}"/>
+            <MenuItem Click="DeleteChat_Click">
+                <MenuItem.Header>
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteChat]}" Foreground="#FFE07070"
+                               FontWeight="Bold" FontSize="13"
+                               FontFamily="Microsoft YaHei UI"/>
+                </MenuItem.Header>
+            </MenuItem>
+        </ContextMenu>
+
+        <ContextMenu x:Key="CharacterMenu">
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[NewChat]}" Click="NewChat_Click"/>
+            <MenuItem x:Name="PinMenuItem" Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Pin]}" Click="TogglePin_Click"/>
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Rename]}" Click="RenameCharacter_Click"/>
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[ClearChat]}" Click="ClearChat_Click"/>
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[ImportChatLog]}" Click="ImportChatLog_Click"/>
+            <Separator Style="{StaticResource MenuSeparator}"/>
+            <MenuItem Click="DeleteCharacter_Click">
+                <MenuItem.Header>
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteCharacter]}" Foreground="#FFE07070"
+                               FontWeight="Bold" FontSize="13"
+                               FontFamily="Microsoft YaHei UI"/>
+                </MenuItem.Header>
+            </MenuItem>
+        </ContextMenu>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarColumn" Width="248" MinWidth="240" MaxWidth="420"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition x:Name="InfoColumn" Width="0"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ── 角色栏 ── -->
+        <Border x:Name="Sidebar" Grid.Row="1" Grid.RowSpan="3" Grid.Column="0"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition x:Name="RowCharacters" Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                    <StackPanel x:Name="RoleSidePanel">
+                <!-- 身份（你）：跟角色同级，角色是「她」，身份是「你」 -->
+                <StackPanel Grid.Row="0">
+                    <Button x:Name="PersonaHeaderButton"
+                            Style="{StaticResource GhostButton}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Margin="6,10,6,2" Padding="10,6" MinHeight="42"
+                            Foreground="{StaticResource MutedBrush}"
+                            Click="TogglePersonaSection_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="PersonaCaretText" Text="▾" FontSize="20" Width="28"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Identities]}"
+                                       FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+
+                    <ListBox x:Name="PersonaList" Background="Transparent" BorderThickness="0"
+                             Padding="8,0,8,4"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="PersonaList_SelectionChanged">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0,1"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Row" CornerRadius="8" Padding="10,7" Background="Transparent">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Row" Property="Background"
+                                                            Value="{StaticResource SurfaceAltBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Row" Property="Background"
+                                                            Value="{StaticResource SurfaceAltBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <Border Grid.Column="1" Background="{StaticResource AccentBrush}"
+                                            CornerRadius="4" Padding="5,1" VerticalAlignment="Center"
+                                            Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Default]}" FontSize="9" Foreground="#1A1A1A"/>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Button x:Name="AddPersonaButton"
+                            Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[AddIdentity]}"
+                            Style="{StaticResource GhostButton}"
+                            HorizontalAlignment="Left" Margin="10,2,0,10"
+                            Click="AddPersona_Click"/>
+
+                    <Button x:Name="CharacterHeaderButton"
+                            Style="{StaticResource GhostButton}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Margin="6,10,6,2" Padding="10,6" MinHeight="42"
+                            Foreground="{StaticResource MutedBrush}"
+                            Click="ToggleCharacterSection_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="CharacterCaretText" Text="▾" FontSize="20" Width="28"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Characters]}"
+                                       FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                    </StackPanel>
+
+                <ListBox Grid.Row="1" x:Name="CharacterList" Background="Transparent"
+                         BorderThickness="0" Padding="8,0,8,8"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="CharacterList_SelectionChanged"
+                         MouseRightButtonUp="CharacterList_MouseRightButtonUp">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0,1"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Row" CornerRadius="8" Padding="10,8"
+                                                Background="Transparent">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Row" Property="Background"
+                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Row" Property="Background"
+                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Button x:Name="CaretButton" Grid.Column="0" Content="{Binding Caret}"
+                                        Style="{StaticResource GhostButton}" Padding="0"
+                                        Width="42" Height="42" FontSize="30" FontWeight="Bold" Focusable="False"
+                                        VerticalAlignment="Center" Margin="0,0,2,0"
+                                        Click="ToggleExpand_Click"/>
+
+                                <Border x:Name="AvatarBox" Grid.Column="1" Width="30" Height="30" CornerRadius="15"
+                                        Background="{StaticResource BgBrush}" Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding Initial}" FontSize="13"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{StaticResource AccentBrush}"/>
+                                </Border>
+
+                                <TextBlock x:Name="NameText" Grid.Column="2" Text="{Binding Name}" FontSize="13"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <TextBlock Text="📌" FontSize="9" Margin="0,0,4,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource AccentBrush}"
+                                               Visibility="{Binding Pinned, Converter={StaticResource BoolToVis}}"/>
+                                    <TextBlock Text="{Binding TimeLabel}" FontSize="10"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource MutedBrush}"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsChat}" Value="True">
+                                    <Setter TargetName="CaretButton" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="AvatarBox" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="NameText" Property="Margin" Value="24,0,0,0"/>
+                                    <Setter TargetName="NameText" Property="FontSize" Value="13"/>
+                                    <Setter TargetName="NameText" Property="Foreground"
+                                            Value="{StaticResource MutedBrush}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+
+                <StackPanel Grid.Row="2" x:Name="RoleBottomButtons">
+                    <Button x:Name="SidebarImportButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ImportCard]}"
+                            Style="{StaticResource GhostButton}" Margin="12,4,12,4"
+                            HorizontalContentAlignment="Left" Click="ImportCard_Click"/>
+                    <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ImportChatLog]}" Style="{StaticResource GhostButton}"
+                            Margin="12,0,12,12" HorizontalContentAlignment="Left"
+                            Click="ImportChatLogToolbar_Click"/>
+
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── 分栏间距：可左右拖拉 ── -->
+        <GridSplitter x:Name="SidebarSplitter" Grid.Row="1" Grid.RowSpan="3" Grid.Column="1" Width="5"
+                      HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="Transparent" ShowsPreview="False"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      Cursor="SizeWE"/>
+
+        <!-- ── 标题列（自绘，深色） ── -->
+        <Border x:Name="TitleBarBorder" Grid.Row="0" Grid.ColumnSpan="5" Background="{StaticResource BgBrush}" Padding="0,0,0,0"
+                MouseLeftButtonDown="TitleBar_MouseLeftButtonDown"
+                >
+            <Grid Height="38">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="8,0,4,0">
+                    <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Settings]}" Style="{StaticResource GhostButton}"
+                            Padding="8,4" FontSize="12" Click="OpenSettings_Click"/>
+                    <Button x:Name="NavWorldsButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[WorldBook]}" Style="{StaticResource GhostButton}"
+                            Padding="8,4" FontSize="12" Margin="2,0,0,0" Click="NavWorlds_Click"/>
+                    <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ToggleSidebar]}" Style="{StaticResource GhostButton}"
+                            Padding="8,4" FontSize="12" Margin="2,0,0,0" Click="ToggleSidebar_Click"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[AppName]}" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock Text="·" FontSize="12" Margin="8,0" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Preview]}" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button Content="—" Style="{StaticResource GhostButton}" Click="Minimize_Click"
+                            Width="46" Padding="0" FontSize="13"/>
+                    <Button Content="▢" Style="{StaticResource GhostButton}" Click="Maximize_Click"
+                            Width="46" Padding="0" FontSize="12"/>
+                    <Button Content="✕" Style="{StaticResource GhostButton}" Click="Close_Click"
+                            Width="46" Padding="0" FontSize="12"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ── 顶列 ── -->
+        <Border Grid.Row="1" Grid.Column="2" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="18,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border x:Name="HeaderAvatarBorder" Grid.Column="0" Width="36" Height="36" CornerRadius="18"
+                        Background="{StaticResource SurfaceAltBrush}" Margin="0,0,12,0" ClipToBounds="True">
+                    <Grid>
+                        <TextBlock x:Name="AvatarInitial" Text="雪" FontSize="15"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{StaticResource AccentBrush}"/>
+                    </Grid>
+                </Border>
+
+                <!-- 名字只读：改名统一在人物设定面板或右键菜单，避免同一件事三个入口 -->
+                <TextBlock Grid.Column="1" x:Name="NameBox"
+                           Text="{Binding Character.Name}"
+                           FontSize="16" FontWeight="SemiBold" Padding="0"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+
+                <Button Grid.Column="3" x:Name="CharacterInfoButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[CharacterInfo]}"
+                        Style="{StaticResource GhostButton}"
+                        Padding="10,4" FontSize="12" Margin="0,0,4,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Click="OpenCharacterInfo_Click"/>
+            </Grid>
+        </Border>
+
+        <!-- ── 讯息流 ── -->
+        <ScrollViewer Grid.Row="2" Grid.Column="2" x:Name="MessageScroll"
+                      VerticalScrollBarVisibility="Auto"
+                      Padding="20,14" Background="{StaticResource BgBrush}">
+            <StackPanel>
+                <ItemsControl x:Name="MessageList"
+                              MouseRightButtonUp="MessageList_MouseRightButtonUp"
+                              ItemTemplate="{StaticResource MessageTemplate}"/>
+
+                <!-- 最后一条是自己的讯息、没有回复时才出现 -->
+                <Button x:Name="TailRegenerateButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[RegenerateTail]}"
+                        Style="{StaticResource GhostButton}"
+                        HorizontalAlignment="Center" Margin="0,10,0,20"
+                        Visibility="Collapsed" Click="RegenerateTail_Click"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ── 输入列 ── -->
+        <Border Grid.Row="3" Grid.Column="2" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Grid Margin="18,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBox Grid.Column="0" x:Name="InputBox"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         MinHeight="46" MaxHeight="150"
+                         VerticalScrollBarVisibility="Auto"
+                         VerticalContentAlignment="Center"
+                         PreviewKeyDown="InputBox_PreviewKeyDown"/>
+
+                <Button Grid.Column="1" x:Name="StopButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Stop]}" Style="{StaticResource GhostButton}"
+                        Margin="10,0,0,0" Visibility="Collapsed" Click="Stop_Click"/>
+
+                <Button Grid.Column="2" x:Name="SendButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Send]}" Style="{StaticResource PrimaryButton}"
+                        Margin="10,0,0,0" Click="Send_Click"/>
+            </Grid>
+        </Border>
+
+        <!-- ── 设置 ── -->
+        <Grid Grid.RowSpan="4" Grid.ColumnSpan="5" x:Name="DrawerLayer" Panel.ZIndex="100" Visibility="Collapsed">
+            <Rectangle Fill="#B0000000" MouseLeftButtonDown="CloseSettings_Click"/>
+
+            <Border HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                    Margin="36" MaxWidth="860" MaxHeight="600"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="212"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 左：分类 -->
+                    <Border Grid.Column="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[SettingsTitle]}" FontSize="16" FontWeight="SemiBold"
+                                       Margin="20,20,20,14"/>
+
+                            <StackPanel Grid.Row="1" Margin="10,0">
+                                <RadioButton x:Name="NavConn" GroupName="settingsNav" Style="{StaticResource NavItem}"
+                                             Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ConnectModel]}" IsChecked="True" Checked="Nav_Checked"/>
+                                <RadioButton x:Name="NavGen" GroupName="settingsNav" Style="{StaticResource NavItem}"
+                                             Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[GenParams]}" Checked="Nav_Checked"/>
+                                <RadioButton x:Name="NavUi" GroupName="settingsNav" Style="{StaticResource NavItem}"
+                                             Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Interface]}" Checked="Nav_Checked"/>
+                                <RadioButton x:Name="NavData" GroupName="settingsNav" Style="{StaticResource NavItem}"
+                                             Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Data]}" Checked="Nav_Checked"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 右：内容 -->
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="24,18,16,4">
+                            <TextBlock x:Name="SettingsTitle" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ConnectModel]}" FontSize="15"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Close]}" Style="{StaticResource GhostButton}"
+                                    HorizontalAlignment="Right" Click="CloseSettings_Click"/>
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,0,24,24">
+                            <Grid>
+
+                                <!-- 1. 连接与模型 -->
+                                <StackPanel x:Name="ConnPanel">
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetsTitle]}"
+                                               Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetsHint]}"
+                                               Style="{StaticResource RowLabel}"/>
+
+                                    <WrapPanel x:Name="ProviderPresetChips" Margin="0,2,0,4"/>
+
+                                    <Button x:Name="SavePresetButton"
+                                            Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[SavePreset]}"
+                                            Style="{StaticResource GhostButton}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,8"
+                                            Click="SavePreset_Click"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Provider]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ProviderHint]}" Style="{StaticResource RowLabel}"/>
+                                    <WrapPanel>
+                                        <RadioButton x:Name="ProviderDeepSeek" Content="DeepSeek" Style="{StaticResource Pill}"
+                                                     GroupName="provider" IsChecked="True" Checked="Provider_Checked"/>
+                                        <RadioButton x:Name="ProviderOpenAi" Content="OpenAI" Style="{StaticResource Pill}"
+                                                     GroupName="provider" Checked="Provider_Checked"/>
+                                        <RadioButton x:Name="ProviderOpenRouter" Content="OpenRouter" Style="{StaticResource Pill}"
+                                                     GroupName="provider" Checked="Provider_Checked"/>
+                                        <RadioButton x:Name="ProviderCustom" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[CustomProvider]}" Style="{StaticResource Pill}"
+                                                     GroupName="provider" Checked="Provider_Checked"/>
+                                    </WrapPanel>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[EndpointHint]}" Style="{StaticResource RowLabel}"/>
+                                    <TextBox x:Name="EndpointBox" Text="https://api.deepseek.com"/>
+
+                                    <TextBlock Text="API Key" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LocalOnly]}" Style="{StaticResource RowLabel}"/>
+                                    <PasswordBox x:Name="KeyBox" MinHeight="36" VerticalContentAlignment="Center"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelId]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelIdHint]}" Style="{StaticResource RowLabel}"/>
+                                    <TextBox x:Name="ModelIdBox" Text="deepseek-flash"/>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button x:Name="FetchModelsButton"
+                                                Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[FetchModels]}"
+                                                Style="{StaticResource GhostButton}" Click="FetchModels_Click"/>
+                                    </StackPanel>
+
+                                    <ScrollViewer x:Name="ModelChipsScroll" MaxHeight="150" Margin="0,8,0,0"
+                                                  VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                                        <WrapPanel x:Name="ModelChips"/>
+                                    </ScrollViewer>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ConnStatus]}" Style="{StaticResource SectionTitle}"/>
+                                    <Border Background="{StaticResource BgBrush}" CornerRadius="8" Padding="12,10"
+                                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <Ellipse x:Name="StatusDot" Grid.Column="0" Width="9" Height="9"
+                                                     Fill="#FF6B7280" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock x:Name="StatusText" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Untested]}" FontSize="13"/>
+                                                <TextBlock x:Name="StatusDetail" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[UntestedHint]}"
+                                                           FontSize="11" Margin="0,3,0,0"
+                                                           TextWrapping="Wrap"
+                                                           Foreground="{StaticResource MutedBrush}"/>
+                                            </StackPanel>
+
+                                            <Button Grid.Column="2" x:Name="TestButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TestConn]}"
+                                                    Style="{StaticResource GhostButton}" VerticalAlignment="Center"
+                                                    Click="TestConnection_Click"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                                <!-- 2. 生成参数 -->
+                                <StackPanel x:Name="GenPanel" Visibility="Collapsed">
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextLen]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextLenHint]}" Style="{StaticResource RowLabel}"/>
+                                    <TextBox x:Name="ContextBox" Text="8192"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MaxReply]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MaxReplyHint]}" Style="{StaticResource RowLabel}"/>
+                                    <TextBox x:Name="MaxReplyBox" Text="800"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Stream]}" Style="{StaticResource SectionTitle}"/>
+                                    <CheckBox x:Name="StreamCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[StreamHint]}" IsChecked="True" Margin="2,0,0,4"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Temperature]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TemperatureHint]}" Style="{StaticResource RowLabel}"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="TempSlider" Grid.Column="0" Minimum="0" Maximum="2"
+                                                Value="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                                VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" x:Name="TempBox" Text="1.00" Width="72"
+                                                 Margin="12,0,0,0" HorizontalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TopP]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TopPHint]}" Style="{StaticResource RowLabel}"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="TopPSlider" Grid.Column="0" Minimum="0.1" Maximum="1"
+                                                Value="1" TickFrequency="0.01" IsSnapToTickEnabled="True"
+                                                VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" x:Name="TopPBox" Text="1.00" Width="72"
+                                                 Margin="12,0,0,0" HorizontalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[FreqPenalty]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[FreqPenaltyHint]}" Style="{StaticResource RowLabel}"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="FreqSlider" Grid.Column="0" Minimum="0" Maximum="2"
+                                                Value="0" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" x:Name="FreqBox" Text="0.0" Width="72"
+                                                 Margin="12,0,0,0" HorizontalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresPenalty]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresPenaltyHint]}" Style="{StaticResource RowLabel}"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Slider x:Name="PresSlider" Grid.Column="0" Minimum="0" Maximum="2"
+                                                Value="0" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" x:Name="PresBox" Text="0.0" Width="72"
+                                                 Margin="12,0,0,0" HorizontalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[StopWords]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[StopWordsHint]}" Style="{StaticResource RowLabel}"/>
+                                    <TextBox x:Name="StopWordsBox" AcceptsReturn="True" TextWrapping="Wrap"
+                                             Height="60" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Presets]}" Style="{StaticResource SectionTitle}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="PresetStable" GroupName="preset"
+                                                     Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetStable]}"
+                                                     Style="{StaticResource Pill}" Checked="Preset_Checked"/>
+                                        <RadioButton x:Name="PresetBalanced" GroupName="preset"
+                                                     Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetBalanced]}"
+                                                     Style="{StaticResource Pill}" IsChecked="True" Checked="Preset_Checked"/>
+                                        <RadioButton x:Name="PresetCreative" GroupName="preset"
+                                                     Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetCreative]}"
+                                                     Style="{StaticResource Pill}" Checked="Preset_Checked"/>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryExtractSection]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryExtractHint]}" Style="{StaticResource RowLabel}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <CheckBox x:Name="MemoryModelCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DualBrain]}"
+                                                  VerticalAlignment="Center" Checked="MemoryModel_Changed" Unchecked="MemoryModel_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelId]}"
+                                                   Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="MemoryModelBox" Width="330"
+                                                 VerticalAlignment="Center" LostFocus="MemoryModel_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}"
+                                                   Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="MemoryEndpointBox" Width="330"
+                                                 VerticalAlignment="Center" LostFocus="MemoryModel_Changed"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ApiKey]}"
+                                                   Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
+                                        <PasswordBox x:Name="MemoryKeyBox" Width="330" MinHeight="32"
+                                                     VerticalAlignment="Center" LostFocus="MemoryModel_Changed"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryLeaveBlankHint]}"
+                                               Style="{StaticResource RowLabel}" Margin="0,6,0,0"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DualBrainCostNote]}"
+                                               Style="{StaticResource RowLabel}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                </StackPanel>
+
+                                <!-- 3. 角色与身份 -->
+                                <StackPanel x:Name="DataPanel" Visibility="Collapsed">
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportSection]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportHint]}" Style="{StaticResource RowLabel}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportThis]}" Style="{StaticResource GhostButton}"
+                                                Margin="0,0,8,0" Click="ExportCurrentChat_Click"/>
+                                        <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportAll]}" Style="{StaticResource GhostButton}"
+                                                Click="ExportAllChats_Click"/>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[BackupSection]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[BackupHint]}" Style="{StaticResource RowLabel}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[BackupButton]}" Style="{StaticResource PrimaryButton}"
+                                                Padding="14,8" Margin="0,0,8,0" Click="Backup_Click"/>
+                                        <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[OpenFolder]}" Style="{StaticResource GhostButton}"
+                                                Click="OpenDataFolder_Click"/>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreSection]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreHint]}" Style="{StaticResource RowLabel}"/>
+                                    <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreButton]}"
+                                            Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
+                                            Foreground="#FFE07070" Click="Restore_Click"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DataLocation]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBox x:Name="DataPathBox" IsReadOnly="True" FontSize="11"/>
+                                </StackPanel>
+                                <StackPanel x:Name="UiPanel" Visibility="Collapsed">
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Language]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageHint]}" Style="{StaticResource RowLabel}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="LangHans" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Simplified]}"
+                                                     Style="{StaticResource Pill}" GroupName="lang"
+                                                     Checked="Lang_Checked"/>
+                                        <RadioButton x:Name="LangHant" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Traditional]}"
+                                                     Style="{StaticResource Pill}" GroupName="lang"
+                                                     Checked="Lang_Checked"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageNote]}"
+                                               TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"
+                                               Foreground="{StaticResource MutedBrush}"/>
+
+                                </StackPanel>
+
+                            </Grid>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ── 人物设定 ── -->
+        <!-- ── 人物设定：右侧面板，跟角色栏一样可开可关 ── -->
+        <GridSplitter x:Name="InfoSplitter" Grid.Row="1" Grid.RowSpan="3" Grid.Column="3" Width="5"
+                      HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                      Background="Transparent" ShowsPreview="False"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      Cursor="SizeWE"/>
+
+        <Border x:Name="CharacterPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="4"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- 头像 + 名字 + 标签与版本 -->
+                <Grid Grid.Row="0" Margin="14,12,10,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border x:Name="PageAvatarBorder" Grid.Column="0" Width="46" Height="46" CornerRadius="23"
+                            Background="{StaticResource BgBrush}" ClipToBounds="True" Margin="0,0,10,0"
+                            Cursor="Hand" ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ClickAvatarHint]}" MouseLeftButtonUp="CharacterAvatar_Click">
+                        <Grid>
+                            <TextBlock x:Name="PageAvatarInitial" Text="?" FontSize="18"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{StaticResource AccentBrush}"/>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="PageName" Text="" FontSize="15" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PageTags" Text="" FontSize="10" Margin="0,3,0,0"
+                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <Button Grid.Column="2" Content="✕" Style="{StaticResource GhostButton}"
+                            Padding="8,4" VerticalAlignment="Top" Click="CloseCharacterInfo_Click"/>
+                </Grid>
+
+                <!-- 三个页签 -->
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="8,0,8,8">
+                    <RadioButton x:Name="CharTabChats" GroupName="charTab" Style="{StaticResource PanelTab}"
+                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabChats]}"
+                                 IsChecked="True" Checked="CharTab_Checked"/>
+                    <RadioButton x:Name="CharTabSettings" GroupName="charTab" Style="{StaticResource PanelTab}"
+                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabSettings]}"
+                                 Checked="CharTab_Checked"/>
+                    <RadioButton x:Name="CharTabConfig" GroupName="charTab" Style="{StaticResource PanelTab}"
+                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabConfig]}"
+                                 Checked="CharTab_Checked"/>
+                    <RadioButton x:Name="CharTabMemory" GroupName="charTab" Style="{StaticResource PanelTab}"
+                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TabMemory]}"
+                                 Checked="CharTab_Checked"/>
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="14,0,14,12">
+                    <Grid>
+                        <!-- 对话 -->
+                        <StackPanel x:Name="PageChatsPanel">
+                            <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContinueLast]}"
+                                    Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch"
+                                    Margin="0,4,0,10" Click="PageContinue_Click"/>
+
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[OpeningLabel]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,2,0,6"/>
+                            <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="8" Padding="12,10" Background="{StaticResource BgBrush}">
+                                <TextBlock x:Name="PageOpeningText" Text="" TextWrapping="Wrap" LineHeight="21"
+                                           FontSize="12"/>
+                            </Border>
+
+                            <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[StartWithOpening]}"
+                                    Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch"
+                                    Margin="0,10,0,14" Click="PageStartWithOpening_Click"/>
+
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ChatsOfCard]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,2,0,6"/>
+                            <ListBox x:Name="PageChatList" Background="Transparent" BorderThickness="0"
+                                     MouseDoubleClick="PageChatList_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="Row" CornerRadius="8" Padding="8,7"
+                                                            Background="Transparent">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Row" Property="Background"
+                                                                    Value="{StaticResource SurfaceAltBrush}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="Row" Property="Background"
+                                                                    Value="{StaticResource SurfaceAltBrush}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Display}" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding TimeLabel}" FontSize="10"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0"
+                                                       Foreground="{StaticResource MutedBrush}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+
+                        <!-- 设定（可编辑） -->
+                        <StackPanel x:Name="PageSettingsPanel" Visibility="Collapsed">
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Name]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,2,0,6"/>
+                            <TextBox x:Name="PageNameBox" MaxLength="60"/>
+
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Description]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                            <TextBox x:Name="PageDescriptionBox" AcceptsReturn="True" TextWrapping="Wrap"
+                                     Height="96" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Personality]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                            <TextBox x:Name="PagePersonalityBox" AcceptsReturn="True" TextWrapping="Wrap"
+                                     Height="72" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Scenario]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                            <TextBox x:Name="PageScenarioBox" AcceptsReturn="True" TextWrapping="Wrap"
+                                     Height="72" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[FirstMessage]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                            <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                                <TextBox x:Name="PageFirstMessageBox" AcceptsReturn="True" TextWrapping="Wrap"
+                                         Height="96" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                         BorderThickness="0" Background="Transparent"/>
+                            </Border>
+
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Example]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                            <TextBox x:Name="PageExampleBox" AcceptsReturn="True" TextWrapping="Wrap"
+                                     Height="86" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Tags]}"
+                                       Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                            <TextBox x:Name="PageTagsBox"/>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,4">
+                                <Button x:Name="PageSaveButton"
+                                        Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Save]}"
+                                        Style="{StaticResource PrimaryButton}" Padding="14,7"
+                                        Margin="0,0,10,0" Click="PageSave_Click"/>
+                                <TextBlock x:Name="PageSaveHint" Text="" FontSize="11"
+                                           VerticalAlignment="Center"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+
+                            <Button x:Name="RestoreAvatarButton"
+                                    Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreAvatar]}"
+                                    Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
+                                    Margin="0,10,0,0" Visibility="Collapsed"
+                                    Click="RestoreAvatar_Click"/>
+                        </StackPanel>
+
+                        <!-- 配置 -->
+                        <!-- 配置：世界书绑定 -->
+                        <!-- 记忆 -->
+                        <StackPanel x:Name="PageMemoryPanel" Visibility="Collapsed">
+                            <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ComposeMemory]}"
+                                    Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch"
+                                    Margin="0,4,0,6" Click="ComposeMemory_Click"/>
+                            <TextBlock x:Name="MemoryHintText" Style="{StaticResource RowLabel}"
+                                       TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <CheckBox x:Name="AutoMemoryCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[AutoMemory]}"
+                                          VerticalAlignment="Center" Checked="AutoMemory_Changed" Unchecked="AutoMemory_Changed"/>
+                                <TextBox x:Name="AutoMemoryIntervalBox" Width="46" Margin="10,0,6,0" LostFocus="AutoMemory_Changed"
+                                         VerticalAlignment="Center" TextAlignment="Center"/>
+                                <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[AutoMemoryUnit]}"
+                                           Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+
+                            <ListBox x:Name="MemoryList" Background="Transparent" BorderThickness="0"
+                                     MaxHeight="300" MouseDoubleClick="MemoryList_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Margin" Value="0,2"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="Row" CornerRadius="8" Padding="10,8"
+                                                            Background="{StaticResource BgBrush}">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Row" Property="Background"
+                                                                    Value="{StaticResource SurfaceAltBrush}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="Row" Property="Background"
+                                                                    Value="{StaticResource SurfaceAltBrush}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="12" LineHeight="19"/>
+                                            <TextBlock Text="{Binding Meta}" FontSize="10" Margin="0,4,0,0"
+                                                       Foreground="{StaticResource MutedBrush}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[NewMemory]}"
+                                        Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="NewMemory_Click"/>
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[PinMemory]}"
+                                        Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="PinMemory_Click"/>
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryScope]}"
+                                        Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="MemoryScope_Click"/>
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteMemory]}"
+                                        Style="{StaticResource GhostButton}" Foreground="#FFE07070" Click="DeleteMemory_Click"/>
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportMemory]}"
+                                        Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="ExportMemory_Click"/>
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ImportMemory]}"
+                                        Style="{StaticResource GhostButton}" Click="ImportMemory_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <StackPanel x:Name="PageConfigPanel" Visibility="Collapsed">
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[WorldBookTitle]}" Style="{StaticResource RowLabel}" Margin="0,4,0,6"/>
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[WorldBookConfigHint]}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"
+                                       Foreground="{StaticResource MutedBrush}"/>
+
+                            <StackPanel x:Name="WorldBindingsPanel"/>
+
+                            <TextBlock x:Name="PageConfigText" Text="" TextWrapping="Wrap" LineHeight="21"
+                                       FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,14,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+        <!-- ── 身份面板：左栏点身份才会出现 ── -->
+        <Border x:Name="IdentityPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="4"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0"
+                Visibility="Collapsed">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="14,12,10,8">
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Identity]}"
+                               FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Button Content="✕" Style="{StaticResource GhostButton}" Padding="8,4"
+                            HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Click="CloseIdentity_Click"/>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="14,0,14,12">
+                    <StackPanel>
+                        <!-- 头像：点一下换 -->
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
+                            <Border x:Name="IdentityAvatarBorder" Width="72" Height="72" CornerRadius="36"
+                                    Background="{StaticResource BgBrush}" ClipToBounds="True"
+                                    Cursor="Hand" MouseLeftButtonUp="IdentityAvatar_Click">
+                                <Grid>
+                                    <TextBlock x:Name="IdentityAvatarInitial" Text="我" FontSize="26"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{StaticResource AccentBrush}"/>
+                                </Grid>
+                            </Border>
+
+                            <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+                                <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ChangeAvatar]}"
+                                           FontSize="12"/>
+                                <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ChangeAvatarHint]}"
+                                           FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"
+                                           Foreground="{StaticResource MutedBrush}" MaxWidth="150"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[IdentityName]}"
+                                   Style="{StaticResource RowLabel}" Margin="0,6,0,6"/>
+                        <TextBox x:Name="IdentityNameBox" MaxLength="40"/>
+
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[IdentityDesc]}"
+                                   Style="{StaticResource RowLabel}" Margin="0,14,0,6"/>
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[IdentityDescHint]}"
+                                   FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap"
+                                   Foreground="{StaticResource MutedBrush}"/>
+                        <TextBox x:Name="IdentityDescBox" AcceptsReturn="True" TextWrapping="Wrap"
+                                 Height="170" VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"/>
+
+                        <CheckBox x:Name="IdentityDefaultCheck"
+                                  Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[IdentityDefault]}"
+                                  Margin="2,16,0,0"/>
+
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[IdentityWorld]}"
+                                   Style="{StaticResource RowLabel}" Margin="0,16,0,6"/>
+                        <TextBlock x:Name="IdentityWorldHint" Text="" FontSize="11"
+                                   TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                            <Button x:Name="IdentitySaveButton"
+                                    Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Save]}"
+                                    Style="{StaticResource PrimaryButton}" Padding="14,7"
+                                    Margin="0,0,10,0" Click="SaveIdentity_Click"/>
+                            <TextBlock x:Name="IdentitySaveHint" Text="" FontSize="11"
+                                       VerticalAlignment="Center"
+                                       Foreground="{StaticResource MutedBrush}"/>
+                        </StackPanel>
+
+                        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,20,0,12"/>
+
+                        <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteIdentity]}"
+                                Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
+                                Foreground="#FFE07070" Click="DeleteIdentity_Click"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+        <!-- ── 世界书（覆盖层，跟设置同一个交互）── -->
+        <Grid Grid.RowSpan="4" Grid.ColumnSpan="5" x:Name="WorldLayer" Panel.ZIndex="100" Visibility="Collapsed">
+            <Rectangle Fill="#B0000000" MouseLeftButtonDown="CloseWorldBook_Click"/>
+
+            <Border HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                    Margin="36" MaxWidth="880" MaxHeight="620"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="20,14,12,10">
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[WorldBook]}" FontSize="15" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                        <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Close]}" Style="{StaticResource GhostButton}"
+                                HorizontalAlignment="Right" Padding="8,4" Click="CloseWorldBook_Click"/>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="20,0,20,18">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 左：書 -->
+                        <Grid Grid.Column="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Books]}" FontSize="11"
+                                       Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6"/>
+
+                            <ListBox Grid.Row="1" x:Name="WbBookList" Background="{StaticResource BgBrush}"
+                                     BorderThickness="0" DisplayMemberPath="Name" Padding="4"
+                                     SelectionChanged="WbBookList_SelectionChanged">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="Margin" Value="0,1"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="Row" CornerRadius="6" Padding="8,6"
+                                                                Background="Transparent">
+                                                            <ContentPresenter/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Row" Property="Background"
+                                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="Row" Property="Background"
+                                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                            </ListBox>
+
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Add]}" Style="{StaticResource GhostButton}" Click="WbAddBook_Click"/>
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Import]}" Style="{StaticResource GhostButton}" Click="WbImportBook_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- 右：條目 -->
+                        <Grid Grid.Column="2">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="120"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[BookName]}" FontSize="11" VerticalAlignment="Center"
+                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                                <TextBox Grid.Column="1" x:Name="WbBookNameBox"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                                    <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[SaveBookName]}" Style="{StaticResource GhostButton}" Click="WbSaveBookName_Click"/>
+                                    <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteBook]}" Style="{StaticResource GhostButton}"
+                                            Foreground="#FFE07070" Click="WbDeleteBook_Click"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Grid.Row="1" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[EntryHint]}"
+                                       FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                                       Foreground="{StaticResource MutedBrush}"/>
+
+                            <ListBox Grid.Row="2" x:Name="WbEntryList" Background="{StaticResource BgBrush}"
+                                     BorderThickness="0" Padding="4"
+                                     SelectionChanged="WbEntryList_SelectionChanged">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="Margin" Value="0,1"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="Row" CornerRadius="6" Padding="8,6"
+                                                                Background="Transparent">
+                                                            <ContentPresenter/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Row" Property="Background"
+                                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="Row" Property="Background"
+                                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Display}" FontSize="12"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="NoWrap"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <Grid Grid.Row="3" Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Keywords]}" FontSize="11" VerticalAlignment="Center"
+                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                                <TextBox Grid.Column="1" x:Name="WbKeysBox" Height="32" VerticalContentAlignment="Center"/>
+                                <Button Grid.Column="2" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[NewEntry]}" Style="{StaticResource GhostButton}"
+                                        Margin="8,0,0,0" Click="WbNewEntry_Click"/>
+                            </Grid>
+
+                            <StackPanel Grid.Row="4" Margin="0,8,0,0">
+                                <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Content]}" FontSize="11" Margin="0,0,0,4"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                                <TextBox x:Name="WbContentBox" Height="110"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                         VerticalScrollBarVisibility="Auto"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[InsertPosition]}" FontSize="11" VerticalAlignment="Center"
+                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="WbPositionCombo" Width="132" Height="30" Margin="0,0,12,0"
+                                          VerticalContentAlignment="Center" Style="{StaticResource DarkCombo}">
+                                    <ComboBoxItem Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[PositionSystem]}"/>
+                                    <ComboBoxItem Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[PositionCharacter]}"/>
+                                    <ComboBoxItem Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[PositionChat]}"/>
+                                </ComboBox>
+                                <CheckBox x:Name="WbAlwaysCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[AlwaysInject]}" VerticalAlignment="Center"
+                                          Margin="0,0,12,0"/>
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[SaveEntry]}" Style="{StaticResource PrimaryButton}"
+                                        Padding="14,7" Click="WbSaveEntry_Click"/>
+                                <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteEntry]}" Style="{StaticResource GhostButton}"
+                                        Foreground="#FFE07070" Margin="8,0,0,0" Click="WbDeleteEntry_Click"/>
+                                <TextBlock x:Name="WbHint" Text="" FontSize="11" VerticalAlignment="Center"
+                                           Margin="12,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="6" Text="" FontSize="10" Foreground="#6B7280"/>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+        <!-- ── 移動對話：選角色（覆蓋層）── -->
+        <Grid Grid.RowSpan="4" Grid.ColumnSpan="5" x:Name="MoveChatLayer" Panel.ZIndex="100" Visibility="Collapsed">
+            <Rectangle Fill="#B0000000" MouseLeftButtonDown="CloseMoveChat_Click"/>
+
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Width="460" MaxHeight="520"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="20,16,12,8">
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MoveChatTitle]}" FontSize="15" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                        <Button Content="✕" Style="{StaticResource GhostButton}"
+                                HorizontalAlignment="Right" Padding="8,4" Click="CloseMoveChat_Click"/>
+                    </Grid>
+
+                    <TextBlock Grid.Row="1" Margin="20,0,20,10" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{StaticResource MutedBrush}"
+                               Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MoveChatHint]}"/>
+
+                    <ListBox Grid.Row="2" x:Name="MoveChatList" Margin="20,0,20,0"
+                             Background="{StaticResource BgBrush}" BorderThickness="0"
+                             DisplayMemberPath="Name" Padding="4">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0,1"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Row" CornerRadius="6" Padding="10,7"
+                                                    Background="Transparent">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Row" Property="Background"
+                                                            Value="{StaticResource SurfaceAltBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Row" Property="Background"
+                                                            Value="{StaticResource SurfaceAltBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right"
+                                Margin="20,12,20,16">
+                        <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Cancel]}" Style="{StaticResource GhostButton}" Margin="0,0,8,0"
+                                Click="CloseMoveChat_Click"/>
+                        <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Move]}" Style="{StaticResource PrimaryButton}" Padding="16,7"
+                                Click="ConfirmMoveChat_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

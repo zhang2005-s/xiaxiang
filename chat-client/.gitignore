@@ -1,0 +1,28 @@
+# ── 构建产物 ──
+bin/
+obj/
+publish/
+dist/
+*.user
+*.suo
+
+# ── 运行时数据（绝不入库）──
+# 真实数据库在 %LOCALAPPDATA%\Reverie，这里防手滑
+*.db
+*.db-wal
+*.db-shm
+data.db
+avatars/
+
+# ── 备份与导出 ──
+*.zip
+*.jsonl
+
+# ── 系统杂项 ──
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
