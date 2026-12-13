@@ -50,6 +50,17 @@ public sealed partial class Loc : INotifyPropertyChanged
         ["Regenerate"] = ("重新生成", "重新生成"),
         ["DeleteMessage"] = ("删除这条", "刪除這條"),
         ["BranchFromHere"] = ("从这里分支…", "從這裡分支…"),
+        ["Speak"] = ("朗读", "朗讀"),
+        ["StopSpeak"] = ("停止朗读", "停止朗讀"),
+        ["TtsSection"] = ("朗读", "朗讀"),
+        ["TtsHint"] = ("用 Windows 自带的语音念出来，不联网、不需要金钥。", "用 Windows 自帶的語音念出來，不連網、不需要金鑰。"),
+        ["TtsAuto"] = ("新回复自动朗读", "新回覆自動朗讀"),
+        ["TtsRate"] = ("语速", "語速"),
+        ["TtsRateHint"] = ("1.0 是正常速度；0.5 慢一半，2.0 快一倍", "1.0 是正常速度；0.5 慢一半，2.0 快一倍"),
+        ["TtsVoice"] = ("音色", "音色"),
+        ["TtsVoiceHint"] = ("列出的是这台电脑装好的语音；没装中文语音的话，中文会念得很怪。", "列出的是這台電腦裝好的語音；沒裝中文語音的話，中文會念得很怪。"),
+        ["TtsSystemDefault"] = ("系统默认", "系統預設"),
+        ["TtsUnavailable"] = ("这台电脑没有可用的语音引擎", "這台電腦沒有可用的語音引擎"),
 
         // 記憶
         ["TabMemory"] = ("记忆", "記憶"),

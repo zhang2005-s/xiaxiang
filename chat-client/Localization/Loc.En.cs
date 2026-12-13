@@ -40,6 +40,17 @@ public sealed partial class Loc
         ["Regenerate"] = "Regenerate",
         ["DeleteMessage"] = "Delete this one",
         ["BranchFromHere"] = "Branch from here…",
+        ["Speak"] = "Read aloud",
+        ["StopSpeak"] = "Stop reading",
+        ["TtsSection"] = "Speech",
+        ["TtsHint"] = "Uses the voices built into Windows. No network, no key.",
+        ["TtsAuto"] = "Read new replies aloud",
+        ["TtsRate"] = "Speed",
+        ["TtsRateHint"] = "1.0 is normal; 0.5 is half speed, 2.0 is double",
+        ["TtsVoice"] = "Voice",
+        ["TtsVoiceHint"] = "These are the voices installed on this PC. Without a Chinese voice, Chinese will sound wrong.",
+        ["TtsSystemDefault"] = "System default",
+        ["TtsUnavailable"] = "No speech engine available on this PC",
         ["TabMemory"] = "Memory",
 
         // 记忆

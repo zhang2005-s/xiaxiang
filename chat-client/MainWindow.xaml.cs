@@ -47,6 +47,9 @@ public partial class MainWindow : Window
 
     private CharacterRecord? _card;
     private string _chatId = "";
+
+    /// <summary>朗读：Windows 自带语音，整个程序共用一个。</summary>
+    private readonly SpeechService _speech = new();
     private CancellationTokenSource? _cts;
     private bool _busy;
     private bool _suppressSelection;
@@ -164,6 +167,7 @@ public partial class MainWindow : Window
         EndpointBox.TextChanged += (_, _) => ResetConnState();
         ModelIdBox.TextChanged += (_, _) => ResetConnState();
         Closing += (_, _) => SaveSettingsFromUi();
+        Closed += (_, _) => _speech.Dispose();
 
         FitToWorkArea();
         ApplySavedSidebarWidth();
@@ -177,6 +181,8 @@ public partial class MainWindow : Window
         // 标题栏会被挤出可视区——右上角按钮就“不见了”
         SizeChanged += (_, _) => ClampInfoWidth();
         ClampInfoWidth();
+
+        LoadTtsSettings();
 
         MaybeShowOnboarding();
         InputBox.Focus();
@@ -2411,6 +2417,7 @@ public partial class MainWindow : Window
 
         ScrollToBottom();
         await MaybeAutoComposeMemory();
+        AutoSpeakReply(reply.Text);
     }
 
     /// <summary>把用量格式化成一行小字；没有资料就回空字串。</summary>
@@ -4085,6 +4092,137 @@ public partial class MainWindow : Window
     }
 
 
+    // ── 朗读 ─────────────────────────────────────────────
+
+    /// <summary>把存起来的语音设定套到界面上。</summary>
+    private void LoadTtsSettings()
+    {
+        if (TtsAutoCheck is null || TtsRateSlider is null || TtsVoiceBox is null)
+        {
+            return;
+        }
+
+        var voices = _speech.Voices();
+        var items = new List<string> { Loc.Instance.T("TtsSystemDefault") };
+        items.AddRange(voices);
+        TtsVoiceBox.ItemsSource = items;
+
+        var savedVoice = _db.GetSetting("tts_voice") ?? "";
+        TtsVoiceBox.SelectedIndex = string.IsNullOrEmpty(savedVoice)
+            ? 0
+            : Math.Max(0, items.IndexOf(savedVoice));
+
+        var rate = double.TryParse(_db.GetSetting("tts_rate"), out var r) ? r : 1.0;
+        rate = Math.Clamp(rate, 0.5, 2.0);
+        TtsRateSlider.Value = rate;
+        TtsRateBox.Text = rate.ToString("0.0");
+
+        _loadingTts = true;
+        TtsAutoCheck.IsChecked = _db.GetSetting("tts_auto") == "1";
+        _loadingTts = false;
+
+        if (!_speech.IsAvailable)
+        {
+            TtsAutoCheck.IsEnabled = false;
+            TtsRateSlider.IsEnabled = false;
+            TtsVoiceBox.IsEnabled = false;
+        }
+    }
+
+    private bool _loadingTts;
+
+    /// <summary>现在的语速倍率。</summary>
+    private double TtsSpeed() =>
+        TtsRateSlider is null ? 1.0 : Math.Clamp(TtsRateSlider.Value, 0.5, 2.0);
+
+    /// <summary>现在选的音色；选了「系统默认」就回 null。</summary>
+    private string? TtsVoice()
+    {
+        if (TtsVoiceBox?.SelectedItem is not string name || TtsVoiceBox.SelectedIndex <= 0)
+        {
+            return null;
+        }
+
+        return name;
+    }
+
+    private void Tts_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingTts || TtsAutoCheck is null)
+        {
+            return;
+        }
+
+        _db.SetSetting("tts_auto", TtsAutoCheck.IsChecked == true ? "1" : "0");
+    }
+
+    private void TtsVoice_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingTts || TtsVoiceBox?.SelectedIndex is null or < 0)
+        {
+            return;
+        }
+
+        _db.SetSetting("tts_voice", TtsVoice() ?? "");
+    }
+
+    private void TtsRate_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loadingTts || TtsRateBox is null)
+        {
+            return;
+        }
+
+        TtsRateBox.Text = e.NewValue.ToString("0.0");
+        _db.SetSetting("tts_rate", e.NewValue.ToString("0.00"));
+    }
+
+    private void TtsRateBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (TtsRateSlider is null || TtsRateBox is null)
+        {
+            return;
+        }
+
+        if (double.TryParse(TtsRateBox.Text, out var value))
+        {
+            TtsRateSlider.Value = Math.Clamp(value, 0.5, 2.0);
+        }
+        else
+        {
+            TtsRateBox.Text = TtsRateSlider.Value.ToString("0.0");
+        }
+    }
+
+    /// <summary>读这一条（右键菜单）。</summary>
+    private void SpeakMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuMessage is null)
+        {
+            return;
+        }
+
+        if (!_speech.IsAvailable)
+        {
+            MessageBox.Show(Loc.Instance.T("TtsUnavailable"), Loc.Instance.T("Speak"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        // 已经念过就再点会从头念；连点别的会掐掉上一条
+        _speech.Speak(_menuMessage.Text, TtsVoice(), TtsSpeed());
+    }
+
+    /// <summary>新回复自动朗读（设置里开着才念）。</summary>
+    private void AutoSpeakReply(string text)
+    {
+        if (_db.GetSetting("tts_auto") != "1" || string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        _speech.Speak(text, TtsVoice(), TtsSpeed());
+    }
     /// <summary>助手回完一轮之后叫一次：开了自动整理、且攒够消息数才真的去要。</summary>
     private async Task MaybeAutoComposeMemory()
     {

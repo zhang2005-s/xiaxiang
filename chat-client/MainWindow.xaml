@@ -286,6 +286,7 @@
             <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Copy]}" Click="CopyMessage_Click"/>
             <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Regenerate]}" Click="RegenerateMessage_Click"/>
             <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[BranchFromHere]}" Click="BranchMessage_Click"/>
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Speak]}" Click="SpeakMessage_Click"/>
             <Separator Style="{StaticResource MenuSeparator}"/>
             <MenuItem Click="DeleteMessage_Click">
                 <MenuItem.Header>
@@ -985,6 +986,27 @@
                                     </WrapPanel>
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageNote]}"
                                                TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"
+                                               Foreground="{StaticResource MutedBrush}"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsSection]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsHint]}" Style="{StaticResource RowLabel}"/>
+
+                                    <CheckBox x:Name="TtsAutoCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsAuto]}"
+                                              VerticalAlignment="Center" Checked="Tts_Changed" Unchecked="Tts_Changed"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsVoice]}" Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                                    <ComboBox x:Name="TtsVoiceBox" HorizontalAlignment="Stretch" SelectionChanged="TtsVoice_Changed"/>
+
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsRate]}" Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Slider x:Name="TtsRateSlider" Minimum="0.5" Maximum="2.0" Width="180"
+                                                TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                VerticalAlignment="Center" ValueChanged="TtsRate_Changed"/>
+                                        <TextBox x:Name="TtsRateBox" Width="52" Margin="10,0,0,0" TextAlignment="Center"
+                                                 VerticalAlignment="Center" LostFocus="TtsRateBox_LostFocus"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsRateHint]}"
+                                               TextWrapping="Wrap" FontSize="11" Margin="2,6,0,0"
                                                Foreground="{StaticResource MutedBrush}"/>
 
                                 </StackPanel>
