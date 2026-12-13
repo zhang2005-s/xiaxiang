@@ -73,6 +73,15 @@
 
 安装包和绿色版都自带运行环境，**不需要另外装 .NET**。
 
+> **国内下载慢？** GitHub 直连常被限速到几十 KB/s。把下载链接的原地址前面拼上
+> `https://ghfast.top/` 再打开，实测能快 5~10 倍：
+>
+> ```
+> https://ghfast.top/https://github.com/zhang2005-s/xiaxiang/releases/download/v0.1.0/Xiaxiang-Setup-0.1.0.exe
+> ```
+>
+> 代理是第三方服务，随时可能失效；失效时换 `https://gh-proxy.com/` 前缀试试。
+
 ### 从源码编译
 
 需要 .NET 10 SDK。
