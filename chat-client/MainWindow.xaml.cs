@@ -3087,7 +3087,15 @@ public partial class MainWindow : Window
 
     private void ScrollToBottom()
     {
-        Dispatcher.BeginInvoke(DispatcherPriority.Background, () => MessageScroll.ScrollToEnd());
+        // 虚拟化之后不能再对 ScrollViewer 直接 ScrollToEnd（条目还没生成，高度是估的），
+        // 让它滚到最后一条本身，容器会被按需创建
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (_messages.Count > 0)
+            {
+                MessageList.ScrollIntoView(_messages[^1]);
+            }
+        });
     }
 
     // ── 视窗控制 ─────────────────────────────────────────
