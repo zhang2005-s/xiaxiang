@@ -70,6 +70,7 @@
 | 下载 | 大小 | 适合谁 |
 |---|---|---|
 | **`Xiaxiang.exe`** | 2.6 MB | 已经装过 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) 的人（推荐） |
+| `Xiaxiang-Setup-0.1.0.exe` | 43 MB | **装到开始菜单的人**。带卸载项，卸载时会问数据要不要一起删 |
 | `Xiaxiang-standalone.zip` | 57 MB | 什么都不想装的人，解压双击就能跑 |
 
 下好后：
