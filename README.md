@@ -14,6 +14,8 @@
 
 没有账号、没有云端、没有订阅。你填自己的 API Key（或者接本地模型），聊的内容只落在本机的 SQLite 里。
 
+界面目前只有简体 / 繁体中文，没有英文。
+
 > 名字取自「遐想」——深夜里一个人的白日梦。英文名是它的拼音，因为 Reverie 这个名字已经被用得太多了。
 
 ## 功能
@@ -117,14 +119,6 @@ API Key 用 Windows DPAPI 加密存储，换台机器或换个用户账户都解
 - [ ] 上下文上限与成本提示
 - [ ] API Key 改用 Windows 凭据保险箱
 - [ ] 分支对话、群聊、TTS
-
-## English
-
-**Xiaxiang** is a local-first AI character chat app for Windows, built with .NET 10 + WPF.
-
-Import character cards (PNG/JSON), chat with streaming responses, and let characters remember you through an extracted long-term memory. World books, dual-model memory review, SillyTavern import — all data stays in a local SQLite file. Works with any OpenAI-compatible endpoint, including Ollama / LM Studio on your own machine.
-
-No account, no cloud, no telemetry. Licensed under AGPL-3.0.
 
 ## 免责声明
 
