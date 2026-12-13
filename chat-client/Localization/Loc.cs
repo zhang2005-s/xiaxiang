@@ -8,10 +8,14 @@ namespace AiChatClient.Localization;
 /// XAML 用索引器綁定：{Binding Source={x:Static loc:Loc.Instance}, Path=[Key]}；
 /// 切換語言時 Indexer 會送出 PropertyChanged，所有綁定一起更新。
 /// </summary>
-public sealed class Loc : INotifyPropertyChanged
+public sealed partial class Loc : INotifyPropertyChanged
 {
     public const string Simplified = "zh-Hans";
     public const string Traditional = "zh-Hant";
+    public const string English = "en";
+
+    /// <summary>系統語言不認識時用的語言。改這一行就能換預設。</summary>
+    public const string Fallback = Simplified;
 
     public static Loc Instance { get; } = new();
 
@@ -302,7 +306,7 @@ public sealed class Loc : INotifyPropertyChanged
         get => _language;
         set
         {
-            if (value != Traditional)
+            if (value != Traditional && value != English)
             {
                 value = Simplified;
             }
@@ -320,6 +324,29 @@ public sealed class Loc : INotifyPropertyChanged
 
     public bool IsTraditional => _language == Traditional;
 
+    public bool IsEnglish => _language == English;
+
+    /// <summary>
+    /// 按系統介面語言挑一個。中文認簡繁，其餘一律英文。
+    /// 之後要加別的語言，改這裡和 Supported 就好。
+    /// </summary>
+    public static string DetectFromSystem()
+    {
+        var name = System.Globalization.CultureInfo.CurrentUICulture.Name;
+
+        if (name.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        {
+            var traditional = name.Contains("TW", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("HK", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("MO", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("Hant", StringComparison.OrdinalIgnoreCase);
+
+            return traditional ? Traditional : Simplified;
+        }
+
+        return string.IsNullOrEmpty(name) ? Fallback : English;
+    }
+
     /// <summary>XAML 用：{Binding Source={x:Static loc:Loc.Instance}, Path=[Key]}</summary>
     public string this[string key] => T(key);
 
@@ -330,9 +357,27 @@ public sealed class Loc : INotifyPropertyChanged
             return key;
         }
 
+        if (_language == English)
+        {
+            return En.TryGetValue(key, out var english) ? english : entry.Hans;
+        }
+
         return IsTraditional ? entry.Hant : entry.Hans;
     }
 
     /// <summary>取一段文字的簡繁版本，給程式碼裡拼出來的訊息用。</summary>
-    public string Pick(string hans, string hant) => IsTraditional ? hant : hans;
+    public string Pick(string hans, string hant)
+    {
+        if (IsTraditional)
+        {
+            return hant;
+        }
+
+        if (_language == English)
+        {
+            return InlineEn.TryGetValue(hans, out var english) ? english : hans;
+        }
+
+        return hans;
+    }
 }

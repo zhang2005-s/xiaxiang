@@ -10,7 +10,7 @@
     <RootNamespace>AiChatClient</RootNamespace>
     <Product>遐想</Product>
     <AssemblyTitle>遐想</AssemblyTitle>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <ApplicationIcon>..\installer\app.ico</ApplicationIcon>
   </PropertyGroup>
 

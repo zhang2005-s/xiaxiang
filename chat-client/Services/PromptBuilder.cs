@@ -115,10 +115,12 @@ public static class PromptBuilder
         var sb = new StringBuilder();
         sb.Append(Loc.Instance.Pick("你正在扮演「", "你正在扮演「")).Append(card.Name).Append(Loc.Instance.Pick("」，与使用者对话。", "」，與使用者對話。"));
         sb.Append(Loc.Instance.Pick("维持角色个性与语气，不要提到自己是 AI，不要跳出角色。", "維持角色個性與語氣，不要提到自己是 AI，不要跳出角色。"));
-        sb.Append(Loc.Instance.Pick(
-            "回覆用简体中文，长度自然，不要每句都写成一段总结。\n\n",
-            "回覆用繁體中文，長度自然，不要每句都寫成一段總結。\n\n"));
-
+        // 回覆語言跟著介面走。英文模式直接寫英文，不繞 Pick。
+        sb.Append(Loc.Instance.IsEnglish
+            ? "Reply in English, at a natural length, and don't turn every reply into a summary.\n\n"
+            : Loc.Instance.Pick(
+                "回覆用简体中文，长度自然，不要每句都写成一段总结。\n\n",
+                "回覆用繁體中文，長度自然，不要每句都寫成一段總結。\n\n"));
         AppendField(sb, Loc.Instance.Pick("角色描述", "角色描述"), card.Description);
         AppendField(sb, Loc.Instance.Pick("性格", "性格"), card.Personality);
         AppendField(sb, Loc.Instance.Pick("场景", "場景"), card.Scenario);

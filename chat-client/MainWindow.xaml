@@ -942,14 +942,20 @@
                                 <StackPanel x:Name="UiPanel" Visibility="Collapsed">
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Language]}" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageHint]}" Style="{StaticResource RowLabel}"/>
-                                    <StackPanel Orientation="Horizontal">
+                                    <WrapPanel>
                                         <RadioButton x:Name="LangHans" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Simplified]}"
                                                      Style="{StaticResource Pill}" GroupName="lang"
                                                      Checked="Lang_Checked"/>
                                         <RadioButton x:Name="LangHant" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Traditional]}"
                                                      Style="{StaticResource Pill}" GroupName="lang"
                                                      Checked="Lang_Checked"/>
-                                    </StackPanel>
+                                        <RadioButton x:Name="LangEn" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[English]}"
+                                                     Style="{StaticResource Pill}" GroupName="lang"
+                                                     Checked="Lang_Checked"/>
+                                        <RadioButton x:Name="LangAuto" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[FollowSystem]}"
+                                                     Style="{StaticResource Pill}" GroupName="lang"
+                                                     Checked="Lang_Checked"/>
+                                    </WrapPanel>
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageNote]}"
                                                TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"
                                                Foreground="{StaticResource MutedBrush}"/>

@@ -882,11 +882,22 @@ public partial class MainWindow : Window
         MemoryKeyBox.Password = _db.GetSecret("memory_model_key");
         // 语言要先套用，后面拼出来的文字才会是对的
         _loadingLanguage = true;
-        Loc.Instance.Language = _db.GetSetting("language") == Loc.Traditional
-            ? Loc.Traditional
-            : Loc.Simplified;
-        LangHans.IsChecked = !Loc.Instance.IsTraditional;
-        LangHant.IsChecked = Loc.Instance.IsTraditional;
+
+        // 存的是哪個就套哪個；「跟隨系統」存的是 auto，第一次啟動（沒有紀錄）也走偵測
+        var saved = _db.GetSetting("language");
+        var language = saved switch
+        {
+            Loc.Traditional => Loc.Traditional,
+            Loc.English => Loc.English,
+            Loc.Simplified => Loc.Simplified,
+            _ => Loc.DetectFromSystem()
+        };
+
+        Loc.Instance.Language = language;
+        LangHans.IsChecked = language == Loc.Simplified;
+        LangHant.IsChecked = language == Loc.Traditional;
+        LangEn.IsChecked = language == Loc.English;
+        LangAuto.IsChecked = string.IsNullOrEmpty(saved) || saved == "auto";
         _loadingLanguage = false;
 
         var model = _db.GetSetting("model");
@@ -3263,14 +3274,31 @@ public partial class MainWindow : Window
     /// <summary>语言切换：立刻套用到所有绑定，并记进资料库。</summary>
     private void Lang_Checked(object sender, RoutedEventArgs e)
     {
-        if (LangHans is null || LangHant is null || _loadingLanguage)
+        if (LangHans is null || LangHant is null || LangEn is null || LangAuto is null || _loadingLanguage)
         {
             return;
         }
 
-        var code = ReferenceEquals(sender, LangHant) ? Loc.Traditional : Loc.Simplified;
+        string code;
+        string saved;
+
+        if (ReferenceEquals(sender, LangAuto))
+        {
+            // 「跟随系统」不存具体语言，只存 auto，
+            // 这样换了系统语言下次启动会重新判定
+            code = Loc.DetectFromSystem();
+            saved = "auto";
+        }
+        else
+        {
+            code = ReferenceEquals(sender, LangHant) ? Loc.Traditional
+                 : ReferenceEquals(sender, LangEn) ? Loc.English
+                 : Loc.Simplified;
+            saved = code;
+        }
+
         Loc.Instance.Language = code;
-        _db.SetSetting("language", code);
+        _db.SetSetting("language", saved);
 
         // 介面文字是绑定，会自己更新；剩下用程式码塞进去的要重刷一遍，
         // 不然切完语言会看到一半繁体一半简体。
