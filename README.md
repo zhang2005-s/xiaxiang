@@ -18,6 +18,18 @@
 
 > 名字取自「遐想」——深夜里一个人的白日梦。英文名是它的拼音，因为 Reverie 这个名字已经被用得太多了。
 
+## 需要什么
+
+| | |
+|---|---|
+| 系统 | **Windows 10（1809 以上）/ Windows 11**，x64 |
+| 运行时 | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)（约 60 MB，装一次） |
+| 磁盘 | 约 15 MB（程序 + 数据库 + 头像） |
+| 网络 | 只在调用模型时需要；本地模型可全程离线 |
+
+**macOS 和 Linux 暂不支持。** 界面用的是 WPF，微软没有跨平台版本。
+如果以后要做，核心逻辑（数据库、提示词、记忆、世界书）可以复用，但界面层要重写。
+
 ## 功能
 
 | | |
@@ -84,7 +96,17 @@ dotnet publish -c Release -p:PublishSingleFile=true `
   -p:IncludeNativeLibrariesForSelfExtract=true --self-contained false -o publish
 ```
 
-产物是 `publish\Xiaxiang.exe`，单文件，不需要装运行时（机器上要有 .NET 10 Desktop Runtime）。
+产物是 `publish\Xiaxiang.exe`，单文件，**但需要机器上装有 .NET 10 Desktop Runtime**——
+上面的命令用的是「框架依赖」发布（体积小，约 2.6 MB）。
+
+想做成免装运行时的版本，去掉 `--self-contained false`：
+
+```powershell
+dotnet publish -c Release -p:PublishSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true --self-contained true -o publish
+```
+
+体积会涨到 70 MB 左右，但双击就能跑。
 
 ## 数据在哪
 
@@ -119,6 +141,7 @@ API Key 用 Windows DPAPI 加密存储，换台机器或换个用户账户都解
 - [ ] 上下文上限与成本提示
 - [ ] API Key 改用 Windows 凭据保险箱
 - [ ] 分支对话、群聊、TTS
+- [ ] 跨平台（需先拆出 UI 无关的核心库，再重写界面层）
 
 ## 免责声明
 
