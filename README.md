@@ -67,7 +67,7 @@
 
 | 下载 | 大小 | 适合谁 |
 |---|---|---|
-| **`Xiaxiang-Setup-0.1.0.exe`** | 44 MB | **大多数人选这个。** 双击安装，开始菜单有图标，能从「应用和功能」里卸载；卸载时会问数据要不要一起删 |
+| **`Xiaxiang-Setup-0.2.0.exe`** | 44 MB | **大多数人选这个。** 双击安装，开始菜单有图标，能从「应用和功能」里卸载；卸载时会问数据要不要一起删 |
 | `Xiaxiang-standalone.zip` | 58 MB | 不想安装、解压就用的人。绿色版，删掉文件夹就算卸载 |
 | `Xiaxiang.exe` | 3.1 MB | 已经装过 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) 的人，只要一个文件 |
 
@@ -77,7 +77,7 @@
 > `https://ghfast.top/` 再打开，实测能快 5~10 倍：
 >
 > ```
-> https://ghfast.top/https://github.com/zhang2005-s/xiaxiang/releases/download/v0.1.0/Xiaxiang-Setup-0.1.0.exe
+> https://ghfast.top/https://github.com/zhang2005-s/xiaxiang/releases/download/v0.2.0/Xiaxiang-Setup-0.2.0.exe
 > ```
 >
 > 代理是第三方服务，随时可能失效；失效时换 `https://gh-proxy.com/` 前缀试试。

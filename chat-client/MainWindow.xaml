@@ -566,7 +566,7 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[AppName]}" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
                     <TextBlock Text="·" FontSize="12" Margin="8,0" Foreground="{StaticResource MutedBrush}"/>
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Preview]}" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock x:Name="PreviewText" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal">

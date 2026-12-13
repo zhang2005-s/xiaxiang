@@ -218,6 +218,20 @@ public partial class MainWindow : Window
         KeyBox.SelectAll();
     }
 
+    /// <summary>
+    /// 标题列那个版本标签。直接读程序集版本，免得每次发版都要来改一个字串。
+    /// </summary>
+    private void UpdatePreviewLabel()
+    {
+        if (PreviewText is null)
+        {
+            return;
+        }
+
+        var version = typeof(MainWindow).Assembly.GetName().Version;
+        var text = version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
+        PreviewText.Text = $"v{text} {Loc.Instance.Pick("预览", "預覽")}";
+    }
     private void ApplySavedSidebarWidth()
     {
         if (double.TryParse(_db.GetSetting("sidebar_width"), out var width))
@@ -933,6 +947,8 @@ public partial class MainWindow : Window
         LangEn.IsChecked = language == Loc.English;
         LangAuto.IsChecked = string.IsNullOrEmpty(saved) || saved == "auto";
         _loadingLanguage = false;
+
+        UpdatePreviewLabel();
 
         var model = _db.GetSetting("model");
         if (!string.IsNullOrEmpty(model))
@@ -3365,6 +3381,7 @@ public partial class MainWindow : Window
 
             UpdateTailAffordance();
             ApplyContextLength();
+            UpdatePreviewLabel();
         }
         catch
         {

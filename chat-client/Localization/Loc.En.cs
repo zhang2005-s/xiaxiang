@@ -371,6 +371,7 @@ public sealed partial class Loc
         ["保存"] = "Save",
         ["编辑记忆"] = "Edit memory",
         ["记忆"] = "Memory",
+        ["预览"] = "preview",
         ["记忆文件 (*.json)|*.json|所有文件 (*.*)|*.*"] = "Memory file (*.json)|*.json|All files (*.*)|*.*",
         ["导入"] = "Import"
     };

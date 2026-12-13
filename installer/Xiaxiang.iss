@@ -1,4 +1,4 @@
-﻿; 遐想（Xiaxiang）安装包脚本
+; 遐想（Xiaxiang）安装包脚本
 ; 用 Inno Setup 6 编译：ISCC.exe installer\Xiaxiang.iss
 ;
 ; 要点：
@@ -8,7 +8,7 @@
 
 #define AppName "遐想"
 #define AppNameEn "Xiaxiang"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppPublisher "zhang2005-s"
 #define AppExeName "Xiaxiang.exe"
 
