@@ -676,7 +676,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBox Grid.Column="0" x:Name="InputBox"
+                <TextBox Grid.Column="0" x:Name="InputBox" Style="{StaticResource ChatInput}"
                          AcceptsReturn="True" TextWrapping="Wrap"
                          MinHeight="46" MaxHeight="150"
                          VerticalScrollBarVisibility="Auto"
