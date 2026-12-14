@@ -250,6 +250,16 @@ public sealed partial class Loc
         ["PresetFull"] = "Up to 7 presets — delete one first.",
         ["DeletePreset"] = "Delete preset",
 
+        ["ChangeAvatar"] = "Change avatar",
+        ["CharPage"] = "Character",
+        ["DataLocation"] = "Data location",
+        ["Identities"] = "Identities",
+        ["Language"] = "Language",
+        ["PresetsTitle"] = "Provider presets",
+        ["Provider"] = "Provider",
+        ["RestoreAvatar"] = "Restore card avatar",
+        ["TopP"] = "Top P (nucleus sampling)",
+
         // 主题
         ["Theme"] = "Theme",
         ["ThemeHint"] = "Dark for night, light for day. Switching is instant — no restart.",
