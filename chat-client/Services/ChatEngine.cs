@@ -43,6 +43,9 @@ public sealed class ChatEngine
         var request = BuildRequest(settings, turns);
         var buffer = new System.Text.StringBuilder();
 
+        // 計時用：跑完拿 completion_tokens 除以秒數就是 tok/s
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
         try
         {
             if (settings.Stream)
@@ -60,6 +63,8 @@ public sealed class ChatEngine
             }
 
             var usage = _llm.LastUsage;
+            clock.Stop();
+            RecordSpeed(usage, clock.Elapsed);
             ObserveUsage(turns, usage);
             return new ChatRun(buffer.ToString(), usage, null, false);
         }
@@ -78,6 +83,17 @@ public sealed class ChatEngine
         }
     }
 
+    /// <summary>算生成速度：completion_tokens ÷ 秒数。没有用量就记 0。</summary>
+    private void RecordSpeed(Usage? usage, TimeSpan elapsed)
+    {
+        if (usage is null || usage.CompletionTokens <= 0 || elapsed.TotalSeconds <= 0.05)
+        {
+            LastTokensPerSecond = 0;
+            return;
+        }
+
+        LastTokensPerSecond = usage.CompletionTokens / elapsed.TotalSeconds;
+    }
     /// <summary>把回复写进资料库，回传消息 id。</summary>
     public string SaveAssistant(string chatId, string text, Usage? usage) =>
         _db.AddMessage(chatId, "assistant", text, SerializeUsage(usage));
@@ -123,6 +139,9 @@ public sealed class ChatEngine
 
     /// <summary>最近一次组装被挤出窗口的历史条数。</summary>
     public int LastDroppedHistory { get; private set; }
+
+    /// <summary>最近一次请求的生成速度（tokens / 秒）；没有用量时是 0。</summary>
+    public double LastTokensPerSecond { get; private set; }
 
     private sealed record Assembled(
         List<ChatTurn> Turns,

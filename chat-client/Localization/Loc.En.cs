@@ -59,6 +59,10 @@ public sealed partial class Loc
         ["TtsCliHint"] = "Placeholders: {text} text file, {out} audio file to write, {rate} speed (e.g. +30%), {pitch} pitch (e.g. -20Hz). Example: edge-tts --file {text} --write-media {out} --rate={rate} --pitch={pitch}",
         ["TtsFetchVoices"] = "Fetch voice list",
                 ["TtsPreview"] = "Preview",
+        ["UsageSpeed"] = "{0:0.0} tok/s",
+        ["UsageCache"] = "cache {0:0}%",
+        ["UsageContext"] = "context {0:0}%",
+        ["UsageNoData"] = "no usage data yet",
         ["TtsAutoEdgeTitle"] = "edge-tts is installed. Its Chinese voices sound much more natural than the system voice. Use it?",
         ["TtsAutoEdgeUse"] = "Use it",
         ["TtsAutoEdgeNo"] = "No, keep the system voice",
@@ -245,6 +249,12 @@ public sealed partial class Loc
         ["PresetName"] = "Preset name",
         ["PresetFull"] = "Up to 7 presets — delete one first.",
         ["DeletePreset"] = "Delete preset",
+
+        // 主题
+        ["Theme"] = "Theme",
+        ["ThemeHint"] = "Dark for night, light for day. Switching is instant — no restart.",
+        ["ThemeDark"] = "Dark",
+        ["ThemeLight"] = "Light",
 
         // 语言
         ["LanguageHint"] = "Language for the interface and for replies",

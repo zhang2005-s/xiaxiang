@@ -82,6 +82,9 @@ public partial class MainWindow : Window
         _engine = new ChatEngine(_db, _llm);
         _memoryRunner = new MemoryRunner(_db);
         _tts = new TtsService(_db);
+
+        // 主题要在窗口渲染前套用，否则会先闪一下深色
+        ThemeService.Apply(_db.GetSetting("theme"));
         _db.MigrateSecrets();   // 旧版明文 Key 就地加密
         LoadSettingsIntoUi();
         LoadExpanded();
@@ -185,6 +188,11 @@ public partial class MainWindow : Window
         ClampInfoWidth();
 
         LoadTtsSettings();
+
+        // 設定是晚於 LoadChat 載入的，所以這裡再刷一次狀態行，
+        // 否則啟動時會顯示預設模型名
+        UpdateUsageStrip(null, 0);
+        UpdateSendState();
 
         MaybeShowOnboarding();
         InputBox.Focus();
@@ -956,6 +964,8 @@ public partial class MainWindow : Window
         LangAuto.IsChecked = string.IsNullOrEmpty(saved) || saved == "auto";
         _loadingLanguage = false;
 
+        SyncThemePills();
+
         UpdatePreviewLabel();
 
         var model = _db.GetSetting("model");
@@ -1037,6 +1047,7 @@ public partial class MainWindow : Window
         StreamCheck.IsChecked = _settings.Stream;
         EndpointBox.Text = _settings.Endpoint;
         ModelIdBox.Text = _settings.ModelId;
+        LoadCachedModels();
     }
 
     /// <summary>上下文长度上限 1 000 000；超过 32k 开始提示「越大越慢越贵」。</summary>
@@ -1188,6 +1199,13 @@ public partial class MainWindow : Window
             });
         }
 
+        // 切對話時狀態行也要跟上：拿最後一條帶用量的訊息來顯示
+        var lastUsage = _messages
+            .Select(m => ParseUsage(m.UsageText))
+            .LastOrDefault(u => u is not null);
+
+        UpdateUsageStrip(lastUsage, 0);
+
         if (_messages.Count == 0 && _card is not null && !string.IsNullOrWhiteSpace(_card.FirstMessage))
         {
             var id = _db.AddMessage(_chatId, "assistant", _card.FirstMessage);
@@ -1227,7 +1245,8 @@ public partial class MainWindow : Window
             return true;
         }
 
-        border.Background = null;
+        // 用 SetResourceReference 而不是 null：保留動態資源，換主題才會跟著變
+        border.SetResourceReference(Border.BackgroundProperty, "AvatarBrush");
         initial.Visibility = Visibility.Visible;
         return false;
     }
@@ -1245,7 +1264,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            HeaderAvatarBorder.Background = null;
+            HeaderAvatarBorder.SetResourceReference(Border.BackgroundProperty, "AvatarBrush");
             AvatarInitial.Visibility = Visibility.Visible;
         }
     }
@@ -2144,7 +2163,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            PageAvatarBorder.Background = null;
+            PageAvatarBorder.SetResourceReference(Border.BackgroundProperty, "AvatarBrush");
             PageAvatarInitial.Visibility = Visibility.Visible;
         }
 
@@ -2281,6 +2300,22 @@ public partial class MainWindow : Window
 
     private async void Send_Click(object sender, RoutedEventArgs e) => await SendAsync();
 
+    /// <summary>
+    /// 输入框有没有字，决定发送键的颜色：没字是浅蓝，有字是亮蓝。
+    /// 空输入时顺便禁用，点了也发不出去。
+    /// </summary>
+    private void InputBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateSendState();
+
+    /// <summary>刷新发送键状态。空输入、或者正在生成，都算不可用。</summary>
+    private void UpdateSendState()
+    {
+        if (SendButton is null || InputBox is null)
+        {
+            return;
+        }
+
+        SendButton.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(InputBox.Text);
+    }
     private async void InputBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
@@ -2417,11 +2452,73 @@ public partial class MainWindow : Window
         reply.UsageText = FormatUsage(run.Usage);
         reply.Id = _engine.SaveAssistant(_chatId, finalText, run.Usage);
 
+        UpdateUsageStrip(run.Usage, _engine.LastTokensPerSecond);
+
         ScrollToBottom();
         await MaybeAutoComposeMemory();
         AutoSpeakReply(reply.Text);
     }
 
+    // ── 状态行：速度 / 缓存 / 上下文 / 模型 ─────────────────
+
+    /// <summary>
+    /// 更新输入框上方那行小字。
+    /// 速度靠计时算，缓存与上下文直接取 usage；模型名一直显示。
+    /// </summary>
+    private void UpdateUsageStrip(Usage? usage, double tokensPerSecond)
+    {
+        if (UsageStrip is null)
+        {
+            return;
+        }
+
+        var parts = new List<string>();
+
+        if (tokensPerSecond > 0)
+        {
+            parts.Add(string.Format(Loc.Instance.T("UsageSpeed"), tokensPerSecond));
+        }
+
+        if (usage is not null && usage.PromptTokens > 0)
+        {
+            // 缓存命中率：命中 ÷ (命中 + 未命中)。有些服务不给这两个数，就不显示
+            var total = usage.CacheHit + usage.CacheMiss;
+            if (total > 0)
+            {
+                parts.Add(string.Format(Loc.Instance.T("UsageCache"), usage.CacheHit * 100.0 / total));
+            }
+
+            // 上下文占用：这次的 prompt 占设定的上下文多少
+            var cap = _settings.ContextLength;
+            if (cap > 0)
+            {
+                parts.Add(string.Format(Loc.Instance.T("UsageContext"), usage.PromptTokens * 100.0 / cap));
+            }
+        }
+
+        var model = string.IsNullOrWhiteSpace(_settings.ModelId) ? "—" : _settings.ModelId;
+        parts.Add(model);
+
+        UsageStrip.Text = parts.Count > 0 ? string.Join("  ·  ", parts) : Loc.Instance.T("UsageNoData");
+    }
+    /// <summary>把存起来的用量 JSON 解回来；解不出来当没有。</summary>
+    private static Usage? ParseUsage(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            var usage = System.Text.Json.JsonSerializer.Deserialize<Usage>(json);
+            return usage is { TotalTokens: > 0 } ? usage : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
     /// <summary>把用量格式化成一行小字；没有资料就回空字串。</summary>
     private static string FormatUsage(Usage? usage)
     {
@@ -2615,7 +2712,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        HeaderAvatarBorder.Background = null;
+        HeaderAvatarBorder.SetResourceReference(Border.BackgroundProperty, "AvatarBrush");
         AvatarInitial.Visibility = Visibility.Visible;
     }
     private void PageContinue_Click(object sender, RoutedEventArgs e)
@@ -2941,7 +3038,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        IdentityAvatarBorder.Background = null;
+        IdentityAvatarBorder.SetResourceReference(Border.BackgroundProperty, "AvatarBrush");
         IdentityAvatarInitial.Visibility = Visibility.Visible;
     }
 
@@ -3142,7 +3239,7 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy)
     {
         _busy = busy;
-        SendButton.IsEnabled = !busy;
+        UpdateSendState();
         InputBox.IsEnabled = !busy;
         StopButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         UpdateTailAffordance();
@@ -3390,6 +3487,40 @@ public partial class MainWindow : Window
     }
 
     /// <summary>语言切换：立刻套用到所有绑定，并记进资料库。</summary>
+    /// <summary>主题切换：存设置 + 即时换字典。</summary>
+    private void Theme_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_db is null || ThemeLight is null)
+        {
+            return;
+        }
+
+        var theme = ThemeLight.IsChecked == true ? ThemeService.Light : ThemeService.Dark;
+
+        _db.SetSetting("theme", theme);
+        ThemeService.Apply(theme);
+    }
+
+    /// <summary>把设置里的主题反映到那两个胶囊上（不触发保存）。</summary>
+    private void SyncThemePills()
+    {
+        if (ThemeDark is null || ThemeLight is null)
+        {
+            return;
+        }
+
+        var light = ThemeService.Normalize(_db.GetSetting("theme")) == ThemeService.Light;
+
+        // 先摘掉事件，免得设置状态时又回写一遍
+        ThemeDark.Checked -= Theme_Checked;
+        ThemeLight.Checked -= Theme_Checked;
+
+        ThemeDark.IsChecked = !light;
+        ThemeLight.IsChecked = light;
+
+        ThemeDark.Checked += Theme_Checked;
+        ThemeLight.Checked += Theme_Checked;
+    }
     private void Lang_Checked(object sender, RoutedEventArgs e)
     {
         if (LangHans is null || LangHant is null || LangEn is null || LangAuto is null || _loadingLanguage)
@@ -3555,6 +3686,9 @@ public partial class MainWindow : Window
                 return;
             }
 
+            // 存下來，下次開程式直接有清單，不用重新抓
+            _db.SetSetting("model_list", string.Join("\n", models));
+
             ShowModelChips(models);
             SetConnState(ConnState.Ok, string.Format(Loc.Instance.T("ModelsFetched"), models.Count), "");
         }
@@ -3570,6 +3704,34 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// 把上次抓到的模型清單填回來。快取空著就什麼都不做，
+    /// 使用者按「取得模型清单」才會真的去問一次。
+    /// </summary>
+    private void LoadCachedModels()
+    {
+        if (ModelChips is null)
+        {
+            return;
+        }
+
+        var cached = _db.GetSetting("model_list");
+        if (string.IsNullOrWhiteSpace(cached))
+        {
+            return;
+        }
+
+        var models = cached
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Trim())
+            .Where(x => x.Length > 0)
+            .ToList();
+
+        if (models.Count > 0)
+        {
+            ShowModelChips(models);
+        }
+    }
     private void ShowModelChips(IReadOnlyList<string> models)
     {
         ModelChips.Children.Clear();
@@ -3592,6 +3754,12 @@ public partial class MainWindow : Window
                 _db.SetSetting("model_id", model);
                 ResetConnState();
             };
+
+            var current = ModelIdBox?.Text?.Trim() ?? "";
+            if (model.Equals(current, StringComparison.OrdinalIgnoreCase))
+            {
+                chip.IsChecked = true;
+            }
 
             ModelChips.Children.Add(chip);
         }

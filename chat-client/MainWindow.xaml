@@ -1,5 +1,6 @@
 <Window x:Class="AiChatClient.MainWindow"
         xmlns:loc="clr-namespace:AiChatClient.Localization"
+        xmlns:ctl="clr-namespace:AiChatClient.Controls"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{Binding Source={x:Static loc:Loc.Instance}, Path=[AppName]}"
@@ -8,7 +9,9 @@
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="{StaticResource BgBrush}"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        TextElement.Foreground="{DynamicResource TextBrush}"
         Icon="/app.ico"
         FontFamily="Microsoft YaHei UI">
 
@@ -20,14 +23,14 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <!-- 讯息气泡：使用者靠右、角色靠左 -->
         <Style x:Key="Bubble" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
             <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="15,11"/>
             <Setter Property="MaxWidth" Value="640"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Role}" Value="User">
-                    <Setter Property="Background" Value="{StaticResource UserBubbleBrush}"/>
+                    <Setter Property="Background" Value="{DynamicResource UserBubbleBrush}"/>
                     <Setter Property="HorizontalAlignment" Value="Right"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Role}" Value="System">
@@ -47,26 +50,27 @@
 
                 <Border Grid.Row="0" Style="{StaticResource Bubble}">
                     <StackPanel>
-                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                        <ctl:MessageText Source="{Binding Text}" TextWrapping="Wrap"
+                                             ActionBrush="{DynamicResource MutedBrush}">
+                            <ctl:MessageText.Style>
+                                <Style TargetType="ctl:MessageText">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                     <Setter Property="FontSize" Value="15"/>
                                     <Setter Property="LineHeight" Value="24"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Role}" Value="System">
-                                            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
                                             <Setter Property="FontSize" Value="12"/>
                                             <Setter Property="LineHeight" Value="20"/>
                                             <Setter Property="TextAlignment" Value="Center"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                            </ctl:MessageText.Style>
+                        </ctl:MessageText>
                         <TextBlock Text="{Binding TimeLabel}" FontSize="10" Margin="0,6,0,0"
                                    HorizontalAlignment="Right"
-                                   Foreground="{StaticResource MutedBrush}"/>
+                                   Foreground="{DynamicResource MutedBrush}"/>
                     </StackPanel>
                 </Border>
 
@@ -80,7 +84,7 @@
                                 这里固定预留高度，只切换看不看得见。
                             -->
                             <Setter Property="Visibility" Value="Collapsed"/>
-                            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding HasUsage}" Value="True">
                                     <Setter Property="Visibility" Value="Hidden"/>
@@ -101,13 +105,13 @@
         </DataTemplate>
 
         <Style x:Key="RowLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Margin" Value="2,0,0,6"/>
         </Style>
 
         <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,18,0,10"/>
@@ -115,7 +119,7 @@
 
         <!-- 设定左侧分类：像资料夹树的一列 -->
         <Style x:Key="NavItem" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -126,7 +130,7 @@
                         <Border x:Name="Row" CornerRadius="8" Padding="12,10" Background="Transparent">
                             <Grid>
                                 <Rectangle x:Name="Hover" RadiusX="8" RadiusY="8" Opacity="0"
-                                           Fill="{StaticResource SurfaceAltBrush}"/>
+                                           Fill="{DynamicResource SurfaceAltBrush}"/>
                                 <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -134,7 +138,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="Glyph" Grid.Column="0" Text="▸" FontSize="20"
                                            Margin="0,0,10,0" VerticalAlignment="Center"
-                                           Foreground="{StaticResource MutedBrush}"/>
+                                           Foreground="{DynamicResource MutedBrush}"/>
                                 <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
                                                   TextElement.Foreground="{TemplateBinding Foreground}"
                                                   TextElement.FontSize="{TemplateBinding FontSize}"/>
@@ -164,10 +168,10 @@
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Row" Property="Background"
-                                        Value="{StaticResource SurfaceAltBrush}"/>
-                                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                                        Value="{DynamicResource SurfaceAltBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                 <Setter TargetName="Glyph" Property="Foreground"
-                                        Value="{StaticResource AccentBrush}"/>
+                                        Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -178,7 +182,7 @@
 
         <!-- 人物设定面板的页签：比 NavItem 紧凑，四个才塞得下 -->
         <Style x:Key="PanelTab" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -189,7 +193,7 @@
                         <Border x:Name="Row" CornerRadius="7" Padding="11,6" Background="Transparent">
                             <Grid>
                                 <Rectangle x:Name="Hover" RadiusX="7" RadiusY="7" Opacity="0"
-                                           Fill="{StaticResource SurfaceAltBrush}"/>
+                                           Fill="{DynamicResource SurfaceAltBrush}"/>
                                 <ContentPresenter VerticalAlignment="Center"
                                                   TextElement.Foreground="{TemplateBinding Foreground}"
                                                   TextElement.FontSize="{TemplateBinding FontSize}"/>
@@ -218,8 +222,8 @@
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Row" Property="Background"
-                                        Value="{StaticResource SurfaceAltBrush}"/>
-                                <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                                        Value="{DynamicResource SurfaceAltBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -232,8 +236,8 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
-                        <Border Background="{StaticResource SurfaceBrush}"
-                                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                        <Border Background="{DynamicResource SurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                 CornerRadius="8" Padding="4" MinWidth="180">
                             <StackPanel IsItemsHost="True"/>
                         </Border>
@@ -244,7 +248,7 @@
 
         <Style TargetType="MenuItem">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -262,7 +266,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
                                 <Setter TargetName="Row" Property="Background"
-                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                        Value="{DynamicResource SurfaceAltBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -276,7 +280,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Separator">
-                        <Border Height="1" Margin="10,6" Background="#26FFFFFF"/>
+                        <Border Height="1" Margin="10,6" Background="{DynamicResource SeparatorBrush}"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -290,7 +294,7 @@
             <Separator Style="{StaticResource MenuSeparator}"/>
             <MenuItem Click="DeleteMessage_Click">
                 <MenuItem.Header>
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteMessage]}" Foreground="#FFE07070"
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteMessage]}" Foreground="{DynamicResource DangerBrush}"
                                FontWeight="Bold" FontSize="13"
                                FontFamily="Microsoft YaHei UI"/>
                 </MenuItem.Header>
@@ -303,7 +307,7 @@
             <Separator Style="{StaticResource MenuSeparator}"/>
             <MenuItem Click="DeleteChat_Click">
                 <MenuItem.Header>
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteChat]}" Foreground="#FFE07070"
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteChat]}" Foreground="{DynamicResource DangerBrush}"
                                FontWeight="Bold" FontSize="13"
                                FontFamily="Microsoft YaHei UI"/>
                 </MenuItem.Header>
@@ -319,7 +323,7 @@
             <Separator Style="{StaticResource MenuSeparator}"/>
             <MenuItem Click="DeleteCharacter_Click">
                 <MenuItem.Header>
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteCharacter]}" Foreground="#FFE07070"
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteCharacter]}" Foreground="{DynamicResource DangerBrush}"
                                FontWeight="Bold" FontSize="13"
                                FontFamily="Microsoft YaHei UI"/>
                 </MenuItem.Header>
@@ -346,8 +350,8 @@
 
         <!-- ── 角色栏 ── -->
         <Border x:Name="Sidebar" Grid.Row="1" Grid.RowSpan="3" Grid.Column="0"
-                Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -362,7 +366,7 @@
                             Style="{StaticResource GhostButton}"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                             Margin="6,10,6,2" Padding="10,6" MinHeight="42"
-                            Foreground="{StaticResource MutedBrush}"
+                            Foreground="{DynamicResource MutedBrush}"
                             Click="TogglePersonaSection_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="PersonaCaretText" Text="▾" FontSize="20" Width="28"
@@ -389,11 +393,11 @@
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="Row" Property="Background"
-                                                            Value="{StaticResource SurfaceAltBrush}"/>
+                                                            Value="{DynamicResource SurfaceAltBrush}"/>
                                                 </Trigger>
                                                 <Trigger Property="IsSelected" Value="True">
                                                     <Setter TargetName="Row" Property="Background"
-                                                            Value="{StaticResource SurfaceAltBrush}"/>
+                                                            Value="{DynamicResource SurfaceAltBrush}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -410,10 +414,10 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13"
                                                TextTrimming="CharacterEllipsis"/>
-                                    <Border Grid.Column="1" Background="{StaticResource AccentBrush}"
+                                    <Border Grid.Column="1" Background="{DynamicResource AccentBrush}"
                                             CornerRadius="4" Padding="5,1" VerticalAlignment="Center"
                                             Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Default]}" FontSize="9" Foreground="#1A1A1A"/>
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Default]}" FontSize="9" Foreground="{DynamicResource TextOnAccentBrush}"/>
                                     </Border>
                                 </Grid>
                             </DataTemplate>
@@ -430,7 +434,7 @@
                             Style="{StaticResource GhostButton}"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                             Margin="6,10,6,2" Padding="10,6" MinHeight="42"
-                            Foreground="{StaticResource MutedBrush}"
+                            Foreground="{DynamicResource MutedBrush}"
                             Click="ToggleCharacterSection_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="CharacterCaretText" Text="▾" FontSize="20" Width="28"
@@ -461,11 +465,11 @@
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="Row" Property="Background"
-                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                        Value="{DynamicResource SurfaceAltBrush}"/>
                                             </Trigger>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter TargetName="Row" Property="Background"
-                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                        Value="{DynamicResource SurfaceAltBrush}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -491,10 +495,10 @@
                                         Click="ToggleExpand_Click"/>
 
                                 <Border x:Name="AvatarBox" Grid.Column="1" Width="30" Height="30" CornerRadius="15"
-                                        Background="{StaticResource BgBrush}" Margin="0,0,10,0">
+                                        Background="{DynamicResource AvatarBrush}" Margin="0,0,10,0">
                                     <TextBlock Text="{Binding Initial}" FontSize="13"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               Foreground="{StaticResource AccentBrush}"/>
+                                               Foreground="{DynamicResource AvatarInkBrush}"/>
                                 </Border>
 
                                 <TextBlock x:Name="NameText" Grid.Column="2" Text="{Binding Name}" FontSize="13"
@@ -503,11 +507,11 @@
                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                                     <TextBlock Text="📌" FontSize="9" Margin="0,0,4,0"
                                                VerticalAlignment="Center"
-                                               Foreground="{StaticResource AccentBrush}"
+                                               Foreground="{DynamicResource AccentBrush}"
                                                Visibility="{Binding Pinned, Converter={StaticResource BoolToVis}}"/>
                                     <TextBlock Text="{Binding TimeLabel}" FontSize="10"
                                                VerticalAlignment="Center"
-                                               Foreground="{StaticResource MutedBrush}"/>
+                                               Foreground="{DynamicResource MutedBrush}"/>
                                 </StackPanel>
                             </Grid>
 
@@ -518,7 +522,7 @@
                                     <Setter TargetName="NameText" Property="Margin" Value="24,0,0,0"/>
                                     <Setter TargetName="NameText" Property="FontSize" Value="13"/>
                                     <Setter TargetName="NameText" Property="Foreground"
-                                            Value="{StaticResource MutedBrush}"/>
+                                            Value="{DynamicResource MutedBrush}"/>
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -546,7 +550,7 @@
                       Cursor="SizeWE"/>
 
         <!-- ── 标题列（自绘，深色） ── -->
-        <Border x:Name="TitleBarBorder" Grid.Row="0" Grid.ColumnSpan="5" Background="{StaticResource BgBrush}" Padding="0,0,0,0"
+        <Border x:Name="TitleBarBorder" Grid.Row="0" Grid.ColumnSpan="5" Background="{DynamicResource TitleBarBrush}" Padding="0,0,0,0"
                 MouseLeftButtonDown="TitleBar_MouseLeftButtonDown"
                 >
             <Grid Height="38">
@@ -566,9 +570,9 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[AppName]}" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
-                    <TextBlock Text="·" FontSize="12" Margin="8,0" Foreground="{StaticResource MutedBrush}"/>
-                    <TextBlock x:Name="PreviewText" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[AppName]}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBlock Text="·" FontSize="12" Margin="8,0" Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBlock x:Name="PreviewText" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
@@ -583,8 +587,8 @@
         </Border>
 
         <!-- ── 顶列 ── -->
-        <Border Grid.Row="1" Grid.Column="2" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="1" Grid.Column="2" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="18,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -594,11 +598,11 @@
                 </Grid.ColumnDefinitions>
 
                 <Border x:Name="HeaderAvatarBorder" Grid.Column="0" Width="36" Height="36" CornerRadius="18"
-                        Background="{StaticResource SurfaceAltBrush}" Margin="0,0,12,0" ClipToBounds="True">
+                        Background="{DynamicResource AvatarBrush}" Margin="0,0,12,0" ClipToBounds="True">
                     <Grid>
                         <TextBlock x:Name="AvatarInitial" Text="雪" FontSize="15"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Foreground="{StaticResource AccentBrush}"/>
+                                   Foreground="{DynamicResource AvatarInkBrush}"/>
                     </Grid>
                 </Border>
 
@@ -620,7 +624,7 @@
              换成 ListBox 才虚拟化：只创建看得见的那几条，
              几千条消息时不会一次性生成几千个控件。
              气泡高度不固定，所以滚动按像素（ScrollUnit=Pixel）。 ── -->
-        <Grid Grid.Row="2" Grid.Column="2" Background="{StaticResource BgBrush}">
+        <Grid Grid.Row="2" Grid.Column="2" Background="{DynamicResource BgBrush}">
             <ListBox x:Name="MessageList"
                      Background="Transparent" BorderThickness="0" Padding="20,14"
                      HorizontalContentAlignment="Stretch"
@@ -658,9 +662,14 @@
         </Grid>
 
         <!-- ── 输入列 ── -->
-        <Border Grid.Row="3" Grid.Column="2" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
-            <Grid Margin="18,12">
+        <Border Grid.Row="3" Grid.Column="2" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <StackPanel>
+                <!-- 状态行：速度、缓存命中、上下文占用、模型名 -->
+                <TextBlock x:Name="UsageStrip" Margin="18,8,18,0" FontSize="11"
+                           Foreground="{DynamicResource MutedBrush}"
+                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+            <Grid Margin="18,8,18,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -672,24 +681,26 @@
                          MinHeight="46" MaxHeight="150"
                          VerticalScrollBarVisibility="Auto"
                          VerticalContentAlignment="Center"
-                         PreviewKeyDown="InputBox_PreviewKeyDown"/>
+                         PreviewKeyDown="InputBox_PreviewKeyDown"
+                         TextChanged="InputBox_TextChanged"/>
 
                 <Button Grid.Column="1" x:Name="StopButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Stop]}" Style="{StaticResource GhostButton}"
                         Margin="10,0,0,0" Visibility="Collapsed" Click="Stop_Click"/>
 
-                <Button Grid.Column="2" x:Name="SendButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Send]}" Style="{StaticResource PrimaryButton}"
+                <Button Grid.Column="2" x:Name="SendButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Send]}" Style="{StaticResource SendButton}"
                         Margin="10,0,0,0" Click="Send_Click"/>
             </Grid>
+            </StackPanel>
         </Border>
 
         <!-- ── 设置 ── -->
         <Grid Grid.RowSpan="4" Grid.ColumnSpan="5" x:Name="DrawerLayer" Panel.ZIndex="100" Visibility="Collapsed">
-            <Rectangle Fill="#B0000000" MouseLeftButtonDown="CloseSettings_Click"/>
+            <Rectangle Fill="{DynamicResource OverlayBrush}" MouseLeftButtonDown="CloseSettings_Click"/>
 
             <Border HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     Margin="36" MaxWidth="860" MaxHeight="600"
-                    Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12">
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="212"/>
@@ -697,7 +708,7 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- 左：分类 -->
-                    <Border Grid.Column="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+                    <Border Grid.Column="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -741,8 +752,8 @@
                 <StackPanel x:Name="TtsPanel" Visibility="Collapsed">
                     <!-- 自動發現：偵測到 edge-tts 才顯示，預設路徑完全不變 -->
                     <Border x:Name="TtsAutoEdgeBanner" Visibility="Collapsed"
-                            Background="{StaticResource SurfaceAltBrush}" CornerRadius="8"
-                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                            Background="{DynamicResource SurfaceAltBrush}" CornerRadius="8"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                             Padding="12,10" Margin="0,0,0,14">
                         <StackPanel>
                             <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsAutoEdgeTitle]}"
@@ -823,7 +834,7 @@
                     </StackPanel>
                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsRateHint]}"
                                TextWrapping="Wrap" FontSize="11" Margin="2,6,0,0"
-                               Foreground="{StaticResource MutedBrush}"/>
+                               Foreground="{DynamicResource MutedBrush}"/>
 
                     <Button x:Name="TtsPreviewButton"
                             Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsPreview]}"
@@ -884,8 +895,8 @@
                                     </ScrollViewer>
 
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ConnStatus]}" Style="{StaticResource SectionTitle}"/>
-                                    <Border Background="{StaticResource BgBrush}" CornerRadius="8" Padding="12,10"
-                                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                    <Border Background="{DynamicResource BgBrush}" CornerRadius="8" Padding="12,10"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
@@ -894,14 +905,14 @@
                                             </Grid.ColumnDefinitions>
 
                                             <Ellipse x:Name="StatusDot" Grid.Column="0" Width="9" Height="9"
-                                                     Fill="#FF6B7280" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                     Fill="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
 
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock x:Name="StatusText" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Untested]}" FontSize="13"/>
                                                 <TextBlock x:Name="StatusDetail" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[UntestedHint]}"
                                                            FontSize="11" Margin="0,3,0,0"
                                                            TextWrapping="Wrap"
-                                                           Foreground="{StaticResource MutedBrush}"/>
+                                                           Foreground="{DynamicResource MutedBrush}"/>
                                             </StackPanel>
 
                                             <Button Grid.Column="2" x:Name="TestButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TestConn]}"
@@ -917,7 +928,7 @@
                                     <TextBox x:Name="ContextBox" Text="8192"/>
                                     <TextBlock x:Name="ContextWarn"
                                                Style="{StaticResource RowLabel}"
-                                               Foreground="{StaticResource AccentBrush}"
+                                               Foreground="{DynamicResource AccentBrush}"
                                                TextWrapping="Wrap"
                                                Margin="2,6,0,0"
                                                Visibility="Collapsed"/>
@@ -1057,12 +1068,23 @@
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreHint]}" Style="{StaticResource RowLabel}"/>
                                     <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreButton]}"
                                             Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
-                                            Foreground="#FFE07070" Click="Restore_Click"/>
+                                            Foreground="{DynamicResource DangerBrush}" Click="Restore_Click"/>
 
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DataLocation]}" Style="{StaticResource SectionTitle}"/>
                                     <TextBox x:Name="DataPathBox" IsReadOnly="True" FontSize="11"/>
                                 </StackPanel>
                                 <StackPanel x:Name="UiPanel" Visibility="Collapsed">
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Theme]}" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ThemeHint]}" Style="{StaticResource RowLabel}"/>
+                                    <WrapPanel Margin="0,0,0,20">
+                                        <RadioButton x:Name="ThemeDark" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ThemeDark]}"
+                                                     Style="{StaticResource Pill}" GroupName="theme"
+                                                     Checked="Theme_Checked"/>
+                                        <RadioButton x:Name="ThemeLight" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ThemeLight]}"
+                                                     Style="{StaticResource Pill}" GroupName="theme"
+                                                     Checked="Theme_Checked"/>
+                                    </WrapPanel>
+
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Language]}" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageHint]}" Style="{StaticResource RowLabel}"/>
                                     <WrapPanel>
@@ -1081,7 +1103,7 @@
                                     </WrapPanel>
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageNote]}"
                                                TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"
-                                               Foreground="{StaticResource MutedBrush}"/>
+                                               Foreground="{DynamicResource MutedBrush}"/>
 
 
                                 </StackPanel>
@@ -1104,8 +1126,8 @@
                       Cursor="SizeWE"/>
 
         <Border x:Name="CharacterPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="4"
-                Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0">
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -1122,12 +1144,12 @@
                     </Grid.ColumnDefinitions>
 
                     <Border x:Name="PageAvatarBorder" Grid.Column="0" Width="46" Height="46" CornerRadius="23"
-                            Background="{StaticResource BgBrush}" ClipToBounds="True" Margin="0,0,10,0"
+                            Background="{DynamicResource AvatarBrush}" ClipToBounds="True" Margin="0,0,10,0"
                             Cursor="Hand" ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ClickAvatarHint]}" MouseLeftButtonUp="CharacterAvatar_Click">
                         <Grid>
                             <TextBlock x:Name="PageAvatarInitial" Text="?" FontSize="18"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{StaticResource AccentBrush}"/>
+                                       Foreground="{DynamicResource AvatarInkBrush}"/>
                         </Grid>
                     </Border>
 
@@ -1135,7 +1157,7 @@
                         <TextBlock x:Name="PageName" Text="" FontSize="15" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="PageTags" Text="" FontSize="10" Margin="0,3,0,0"
-                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                   Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
                     </StackPanel>
 
                     <Button Grid.Column="2" Content="✕" Style="{StaticResource GhostButton}"
@@ -1171,8 +1193,8 @@
 
                             <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[OpeningLabel]}"
                                        Style="{StaticResource RowLabel}" Margin="0,2,0,6"/>
-                            <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="8" Padding="12,10" Background="{StaticResource BgBrush}">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    CornerRadius="8" Padding="12,10" Background="{DynamicResource BgBrush}">
                                 <TextBlock x:Name="PageOpeningText" Text="" TextWrapping="Wrap" LineHeight="21"
                                            FontSize="12"/>
                             </Border>
@@ -1198,11 +1220,11 @@
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
                                                             <Setter TargetName="Row" Property="Background"
-                                                                    Value="{StaticResource SurfaceAltBrush}"/>
+                                                                    Value="{DynamicResource SurfaceAltBrush}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsSelected" Value="True">
                                                             <Setter TargetName="Row" Property="Background"
-                                                                    Value="{StaticResource SurfaceAltBrush}"/>
+                                                                    Value="{DynamicResource SurfaceAltBrush}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -1221,7 +1243,7 @@
                                                        TextTrimming="CharacterEllipsis"/>
                                             <TextBlock Grid.Column="1" Text="{Binding TimeLabel}" FontSize="10"
                                                        VerticalAlignment="Center" Margin="8,0,0,0"
-                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                       Foreground="{DynamicResource MutedBrush}"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -1251,7 +1273,7 @@
 
                             <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[FirstMessage]}"
                                        Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
-                            <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+                            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
                                 <TextBox x:Name="PageFirstMessageBox" AcceptsReturn="True" TextWrapping="Wrap"
                                          Height="96" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
                                          BorderThickness="0" Background="Transparent"/>
@@ -1273,7 +1295,7 @@
                                         Margin="0,0,10,0" Click="PageSave_Click"/>
                                 <TextBlock x:Name="PageSaveHint" Text="" FontSize="11"
                                            VerticalAlignment="Center"
-                                           Foreground="{StaticResource MutedBrush}"/>
+                                           Foreground="{DynamicResource MutedBrush}"/>
                             </StackPanel>
 
                             <Button x:Name="RestoreAvatarButton"
@@ -1313,17 +1335,18 @@
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="ListBoxItem">
                                                     <Border x:Name="Row" CornerRadius="8" Padding="10,8"
-                                                            Background="{StaticResource BgBrush}">
+                                                            Background="{DynamicResource BgBrush}"
+                                                            TextElement.Foreground="{TemplateBinding Foreground}">
                                                         <ContentPresenter/>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
                                                             <Setter TargetName="Row" Property="Background"
-                                                                    Value="{StaticResource SurfaceAltBrush}"/>
+                                                                    Value="{DynamicResource SurfaceAltBrush}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsSelected" Value="True">
                                                             <Setter TargetName="Row" Property="Background"
-                                                                    Value="{StaticResource SurfaceAltBrush}"/>
+                                                                    Value="{DynamicResource SurfaceAltBrush}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -1336,7 +1359,7 @@
                                         <StackPanel>
                                             <TextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="12" LineHeight="19"/>
                                             <TextBlock Text="{Binding Meta}" FontSize="10" Margin="0,4,0,0"
-                                                       Foreground="{StaticResource MutedBrush}"/>
+                                                       Foreground="{DynamicResource MutedBrush}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -1350,7 +1373,7 @@
                                 <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryScope]}"
                                         Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="MemoryScope_Click"/>
                                 <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteMemory]}"
-                                        Style="{StaticResource GhostButton}" Foreground="#FFE07070" Click="DeleteMemory_Click"/>
+                                        Style="{StaticResource GhostButton}" Foreground="{DynamicResource DangerBrush}" Click="DeleteMemory_Click"/>
                                 <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportMemory]}"
                                         Style="{StaticResource GhostButton}" Margin="0,0,8,0" Click="ExportMemory_Click"/>
                                 <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ImportMemory]}"
@@ -1362,12 +1385,12 @@
                             <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[WorldBookTitle]}" Style="{StaticResource RowLabel}" Margin="0,4,0,6"/>
                             <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[WorldBookConfigHint]}"
                                        FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10"
-                                       Foreground="{StaticResource MutedBrush}"/>
+                                       Foreground="{DynamicResource MutedBrush}"/>
 
                             <StackPanel x:Name="WorldBindingsPanel"/>
 
                             <TextBlock x:Name="PageConfigText" Text="" TextWrapping="Wrap" LineHeight="21"
-                                       FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,14,0,0"/>
+                                       FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,14,0,0"/>
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
@@ -1375,8 +1398,8 @@
         </Border>
         <!-- ── 身份面板：左栏点身份才会出现 ── -->
         <Border x:Name="IdentityPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="4"
-                Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
                 Visibility="Collapsed">
             <Grid>
                 <Grid.RowDefinitions>
@@ -1397,12 +1420,13 @@
                         <!-- 头像：点一下换 -->
                         <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
                             <Border x:Name="IdentityAvatarBorder" Width="72" Height="72" CornerRadius="36"
-                                    Background="{StaticResource BgBrush}" ClipToBounds="True"
+                                    Background="{DynamicResource BgBrush}"
+                                    TextElement.Foreground="{DynamicResource TextBrush}" ClipToBounds="True"
                                     Cursor="Hand" MouseLeftButtonUp="IdentityAvatar_Click">
                                 <Grid>
                                     <TextBlock x:Name="IdentityAvatarInitial" Text="我" FontSize="26"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               Foreground="{StaticResource AccentBrush}"/>
+                                               Foreground="{DynamicResource AvatarInkBrush}"/>
                                 </Grid>
                             </Border>
 
@@ -1411,7 +1435,7 @@
                                            FontSize="12"/>
                                 <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ChangeAvatarHint]}"
                                            FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"
-                                           Foreground="{StaticResource MutedBrush}" MaxWidth="150"/>
+                                           Foreground="{DynamicResource MutedBrush}" MaxWidth="150"/>
                             </StackPanel>
                         </StackPanel>
 
@@ -1423,7 +1447,7 @@
                                    Style="{StaticResource RowLabel}" Margin="0,14,0,6"/>
                         <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[IdentityDescHint]}"
                                    FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap"
-                                   Foreground="{StaticResource MutedBrush}"/>
+                                   Foreground="{DynamicResource MutedBrush}"/>
                         <TextBox x:Name="IdentityDescBox" AcceptsReturn="True" TextWrapping="Wrap"
                                  Height="170" VerticalScrollBarVisibility="Auto"
                                  VerticalContentAlignment="Top"/>
@@ -1435,7 +1459,7 @@
                         <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[IdentityWorld]}"
                                    Style="{StaticResource RowLabel}" Margin="0,16,0,6"/>
                         <TextBlock x:Name="IdentityWorldHint" Text="" FontSize="11"
-                                   TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"/>
+                                   TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"/>
 
                         <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
                             <Button x:Name="IdentitySaveButton"
@@ -1444,26 +1468,26 @@
                                     Margin="0,0,10,0" Click="SaveIdentity_Click"/>
                             <TextBlock x:Name="IdentitySaveHint" Text="" FontSize="11"
                                        VerticalAlignment="Center"
-                                       Foreground="{StaticResource MutedBrush}"/>
+                                       Foreground="{DynamicResource MutedBrush}"/>
                         </StackPanel>
 
-                        <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,20,0,12"/>
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,20,0,12"/>
 
                         <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteIdentity]}"
                                 Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
-                                Foreground="#FFE07070" Click="DeleteIdentity_Click"/>
+                                Foreground="{DynamicResource DangerBrush}" Click="DeleteIdentity_Click"/>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
         </Border>
         <!-- ── 世界书（覆盖层，跟设置同一个交互）── -->
         <Grid Grid.RowSpan="4" Grid.ColumnSpan="5" x:Name="WorldLayer" Panel.ZIndex="100" Visibility="Collapsed">
-            <Rectangle Fill="#B0000000" MouseLeftButtonDown="CloseWorldBook_Click"/>
+            <Rectangle Fill="{DynamicResource OverlayBrush}" MouseLeftButtonDown="CloseWorldBook_Click"/>
 
             <Border HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     Margin="36" MaxWidth="880" MaxHeight="620"
-                    Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12">
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1493,9 +1517,9 @@
                             </Grid.RowDefinitions>
 
                             <TextBlock Grid.Row="0" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Books]}" FontSize="11"
-                                       Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6"/>
+                                       Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6"/>
 
-                            <ListBox Grid.Row="1" x:Name="WbBookList" Background="{StaticResource BgBrush}"
+                            <ListBox Grid.Row="1" x:Name="WbBookList" Background="{DynamicResource BgBrush}"
                                      BorderThickness="0" DisplayMemberPath="Name" Padding="4"
                                      SelectionChanged="WbBookList_SelectionChanged">
                                     <ListBox.ItemContainerStyle>
@@ -1512,11 +1536,11 @@
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
                                                                 <Setter TargetName="Row" Property="Background"
-                                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                                        Value="{DynamicResource SurfaceAltBrush}"/>
                                                             </Trigger>
                                                             <Trigger Property="IsSelected" Value="True">
                                                                 <Setter TargetName="Row" Property="Background"
-                                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                                        Value="{DynamicResource SurfaceAltBrush}"/>
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -1551,20 +1575,20 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[BookName]}" FontSize="11" VerticalAlignment="Center"
-                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0"/>
                                 <TextBox Grid.Column="1" x:Name="WbBookNameBox"/>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
                                     <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[SaveBookName]}" Style="{StaticResource GhostButton}" Click="WbSaveBookName_Click"/>
                                     <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteBook]}" Style="{StaticResource GhostButton}"
-                                            Foreground="#FFE07070" Click="WbDeleteBook_Click"/>
+                                            Foreground="{DynamicResource DangerBrush}" Click="WbDeleteBook_Click"/>
                                 </StackPanel>
                             </Grid>
 
                             <TextBlock Grid.Row="1" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[EntryHint]}"
                                        FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
-                                       Foreground="{StaticResource MutedBrush}"/>
+                                       Foreground="{DynamicResource MutedBrush}"/>
 
-                            <ListBox Grid.Row="2" x:Name="WbEntryList" Background="{StaticResource BgBrush}"
+                            <ListBox Grid.Row="2" x:Name="WbEntryList" Background="{DynamicResource BgBrush}"
                                      BorderThickness="0" Padding="4"
                                      SelectionChanged="WbEntryList_SelectionChanged">
                                     <ListBox.ItemContainerStyle>
@@ -1581,11 +1605,11 @@
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
                                                                 <Setter TargetName="Row" Property="Background"
-                                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                                        Value="{DynamicResource SurfaceAltBrush}"/>
                                                             </Trigger>
                                                             <Trigger Property="IsSelected" Value="True">
                                                                 <Setter TargetName="Row" Property="Background"
-                                                                        Value="{StaticResource SurfaceAltBrush}"/>
+                                                                        Value="{DynamicResource SurfaceAltBrush}"/>
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -1609,7 +1633,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Keywords]}" FontSize="11" VerticalAlignment="Center"
-                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,8,0"/>
+                                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0"/>
                                 <TextBox Grid.Column="1" x:Name="WbKeysBox" Height="32" VerticalContentAlignment="Center"/>
                                 <Button Grid.Column="2" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[NewEntry]}" Style="{StaticResource GhostButton}"
                                         Margin="8,0,0,0" Click="WbNewEntry_Click"/>
@@ -1617,7 +1641,7 @@
 
                             <StackPanel Grid.Row="4" Margin="0,8,0,0">
                                 <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Content]}" FontSize="11" Margin="0,0,0,4"
-                                           Foreground="{StaticResource MutedBrush}"/>
+                                           Foreground="{DynamicResource MutedBrush}"/>
                                 <TextBox x:Name="WbContentBox" Height="110"
                                          AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
                                          VerticalScrollBarVisibility="Auto"/>
@@ -1625,7 +1649,7 @@
 
                             <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,8,0,0">
                                 <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[InsertPosition]}" FontSize="11" VerticalAlignment="Center"
-                                           Foreground="{StaticResource MutedBrush}" Margin="0,0,6,0"/>
+                                           Foreground="{DynamicResource MutedBrush}" Margin="0,0,6,0"/>
                                 <ComboBox x:Name="WbPositionCombo" Width="132" Height="30" Margin="0,0,12,0"
                                           VerticalContentAlignment="Center" Style="{StaticResource DarkCombo}">
                                     <ComboBoxItem Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[PositionSystem]}"/>
@@ -1637,12 +1661,12 @@
                                 <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[SaveEntry]}" Style="{StaticResource PrimaryButton}"
                                         Padding="14,7" Click="WbSaveEntry_Click"/>
                                 <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DeleteEntry]}" Style="{StaticResource GhostButton}"
-                                        Foreground="#FFE07070" Margin="8,0,0,0" Click="WbDeleteEntry_Click"/>
+                                        Foreground="{DynamicResource DangerBrush}" Margin="8,0,0,0" Click="WbDeleteEntry_Click"/>
                                 <TextBlock x:Name="WbHint" Text="" FontSize="11" VerticalAlignment="Center"
-                                           Margin="12,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                                           Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}"/>
                             </StackPanel>
 
-                            <TextBlock Grid.Row="6" Text="" FontSize="10" Foreground="#6B7280"/>
+                            <TextBlock Grid.Row="6" Text="" FontSize="10" Foreground="{DynamicResource MutedBrush}"/>
                         </Grid>
                     </Grid>
                 </Grid>
@@ -1650,12 +1674,12 @@
         </Grid>
         <!-- ── 移动对话：选角色（覆盖层）── -->
         <Grid Grid.RowSpan="4" Grid.ColumnSpan="5" x:Name="MoveChatLayer" Panel.ZIndex="100" Visibility="Collapsed">
-            <Rectangle Fill="#B0000000" MouseLeftButtonDown="CloseMoveChat_Click"/>
+            <Rectangle Fill="{DynamicResource OverlayBrush}" MouseLeftButtonDown="CloseMoveChat_Click"/>
 
             <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                     Width="460" MaxHeight="520"
-                    Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12">
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1672,11 +1696,13 @@
                     </Grid>
 
                     <TextBlock Grid.Row="1" Margin="20,0,20,10" FontSize="11" TextWrapping="Wrap"
-                               Foreground="{StaticResource MutedBrush}"
+                               Foreground="{DynamicResource MutedBrush}"
                                Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MoveChatHint]}"/>
 
                     <ListBox Grid.Row="2" x:Name="MoveChatList" Margin="20,0,20,0"
-                             Background="{StaticResource BgBrush}" BorderThickness="0"
+                             Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        TextElement.Foreground="{DynamicResource TextBrush}" BorderThickness="0"
                              DisplayMemberPath="Name" Padding="4">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
@@ -1692,11 +1718,11 @@
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="Row" Property="Background"
-                                                            Value="{StaticResource SurfaceAltBrush}"/>
+                                                            Value="{DynamicResource SurfaceAltBrush}"/>
                                                 </Trigger>
                                                 <Trigger Property="IsSelected" Value="True">
                                                     <Setter TargetName="Row" Property="Background"
-                                                            Value="{StaticResource SurfaceAltBrush}"/>
+                                                            Value="{DynamicResource SurfaceAltBrush}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>

@@ -32,3 +32,6 @@ Thumbs.db
 desktop.ini
 *.tmp
 *.log
+
+# WPF 编译中途产生的临时项目文件（编译被中断时会留下）
+*_wpftmp.csproj

@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 浅色主题：白底、浅灰面板，用户气泡用很淡的蓝 -->
+    <SolidColorBrush x:Key="BgBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFF7F8FA"/>
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FFEEF1F5"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#FFE1E5EA"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#FF12151A"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#FF6B7280"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF0A6CD6"/>
+    <SolidColorBrush x:Key="UserBubbleBrush" Color="#FFEDF3FE"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#FFD14343"/>
+    <SolidColorBrush x:Key="OverlayBrush" Color="#66000000"/>
+    <SolidColorBrush x:Key="SeparatorBrush" Color="#1F000000"/>
+    <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#FFC9CFD8"/>
+    <!-- 发送键：有字是亮蓝，没字是浅天蓝 -->
+    <SolidColorBrush x:Key="SendActiveBrush" Color="#FF009CFF"/>
+    <SolidColorBrush x:Key="SendIdleBrush" Color="#FF5CCAFD"/>
+    <SolidColorBrush x:Key="SendTextBrush" Color="#FFFFFFFF"/>
+    <!-- 默认头像：浅色界面用深色圆，跟底色反过来 -->
+    <SolidColorBrush x:Key="AvatarBrush" Color="#FF2B303A"/>
+    <SolidColorBrush x:Key="AvatarInkBrush" Color="#FFFFFFFF"/>
+    <!-- 标题列：白底上稍微压深一点，否则和内容糊成一片 -->
+    <SolidColorBrush x:Key="TitleBarBrush" Color="#FFEBEEF3"/>
+
+</ResourceDictionary>
