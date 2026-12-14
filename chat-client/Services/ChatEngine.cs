@@ -107,7 +107,10 @@ public sealed class ChatEngine
     /// <summary>同一个窗口里各段各占多少字（世界书 / 记忆），调试时有用。</summary>
     public int LastWorldChars { get; private set; }
 
-    public int LastMemoryChars { get; private set; }
+    public int LastMemoryChars { get; private set; }
+
+    /// <summary>上次组装时系统提示词的字数。</summary>
+    public int LastSystemChars { get; private set; }
 
     /// <summary>
     /// 组装提示词：世界书按关键字命中、记忆按作用域挑选，两者都受预算上限约束。
@@ -172,6 +175,10 @@ public sealed class ChatEngine
         // 和真正组装用的是同一份系统提示词，所以「挤出几条」算得准
         var system = PromptBuilder.ComposeSystem(
             card, settings, world.System, world.Character, memoryBlock);
+
+        // 给「上下文明细」用：系统提示词自己多少字
+        LastSystemChars = system.Length;
+
         var start = PromptBuilder.PickStartIndex(system, history, settings.ContextLength, ratio);
 
         var turns = PromptBuilder.Build(
@@ -205,7 +212,9 @@ public sealed class ChatEngine
             settings.TopP,
             settings.FrequencyPenalty,
             settings.PresencePenalty,
-            stopWords);
+            stopWords,
+            ReasoningLevels.ToEffort(settings.ReasoningLevel),
+            settings.ExtraParams);
     }
 
     /// <summary>用这次的真实用量校准「几个字一个 token」，下次预算就更准。</summary>

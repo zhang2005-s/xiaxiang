@@ -665,11 +665,8 @@
         <Border Grid.Row="3" Grid.Column="2" Background="{DynamicResource SurfaceBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <StackPanel>
-                <!-- 状态行：速度、缓存命中、上下文占用、模型名 -->
-                <TextBlock x:Name="UsageStrip" Margin="18,8,18,0" FontSize="11"
-                           Foreground="{DynamicResource MutedBrush}"
-                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
-            <Grid Margin="18,8,18,12">
+                
+            <Grid Margin="18,8,18,4">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -690,8 +687,76 @@
                 <Button Grid.Column="2" x:Name="SendButton" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Send]}" Style="{StaticResource SendButton}"
                         Margin="10,0,0,0" Click="Send_Click"/>
             </Grid>
+
+            <!-- 速度 / 缓存 / 上下文 / 模型，四块各自独立：以后谁想加点开的明细，加按钮就行 -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="18,0,18,8">
+                <Button x:Name="SpeedButton" Style="{StaticResource GhostButton}"
+                        Padding="4,1" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="SpeedChip" FontSize="11" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedBrush}"/>
+                </Button>
+                <TextBlock x:Name="SepAfterSpeed" Text="  ·  " FontSize="11" VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedBrush}" Visibility="Collapsed"/>
+
+                <Button x:Name="CacheButton" Style="{StaticResource GhostButton}"
+                        Padding="4,1" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="CacheChip" FontSize="11" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedBrush}"/>
+                </Button>
+                <TextBlock x:Name="SepAfterCache" Text="  ·  " FontSize="11" VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedBrush}" Visibility="Collapsed"/>
+
+                <Button x:Name="UsageButton" Style="{StaticResource GhostButton}"
+                        Padding="4,1" VerticalAlignment="Center" Click="UsageButton_Click"
+                        Visibility="Collapsed"
+                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextDetailHint]}">
+                    <TextBlock x:Name="ContextChip" FontSize="11" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedBrush}"/>
+                </Button>
+                <TextBlock x:Name="UsageSeparator" Text="  ·  " FontSize="11" VerticalAlignment="Center"
+                           Foreground="{DynamicResource MutedBrush}" Visibility="Collapsed"/>
+                <Button x:Name="ComposerModelButton"
+                        Style="{StaticResource GhostButton}" Padding="6,2" FontSize="11"
+                        VerticalAlignment="Center" Click="ComposerModel_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="ComposerModelText" FontSize="11"
+                                   Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Text="  ›" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- 上下文明细：点状态行弹出来 -->
+            <Popup x:Name="ContextPopup" PlacementTarget="{Binding ElementName=UsageButton}"
+                   Placement="Top" StaysOpen="False" AllowsTransparency="True"
+                   HorizontalOffset="0" VerticalOffset="8">
+                <Border Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="10" Padding="14" MinWidth="300" MaxWidth="360">
+                    <StackPanel x:Name="ContextPopupPanel"/>
+                </Border>
+            </Popup>
+            <!-- 模型 / 推理等级 的弹出选单 -->
+            <Popup x:Name="ComposerPopup" PlacementTarget="{Binding ElementName=ComposerModelButton}"
+                   Placement="Top" StaysOpen="False" AllowsTransparency="True"
+                   HorizontalOffset="0" VerticalOffset="6">
+                <Border Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                        CornerRadius="10" Padding="6" MinWidth="240">
+                    <StackPanel x:Name="ComposerPopupPanel"/>
+                </Border>
+            </Popup>
+
+            
             </StackPanel>
         </Border>
+
+        <!-- 输入框对话框后面的压暗层：和设置抽屉同一套做法 -->
+        <!-- 层级别低于设置抽屉（100）会被它盖住，所以取 150：
+             对话框是独立窗口，永远在最上面，这里只要压住整个主窗口即可 -->
+        <Rectangle x:Name="DialogScrim" Grid.RowSpan="4" Grid.ColumnSpan="5"
+                   Panel.ZIndex="150" Fill="{DynamicResource OverlayBrush}"
+                   Visibility="Collapsed"/>
 
         <!-- ── 设置 ── -->
         <Grid Grid.RowSpan="4" Grid.ColumnSpan="5" x:Name="DrawerLayer" Panel.ZIndex="100" Visibility="Collapsed">
@@ -769,8 +834,11 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsEngine]}" Style="{StaticResource SectionTitle}"/>
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsEngineHint]}" Style="{StaticResource RowLabel}"/>
+                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsEngine]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsEngineHint]}"/>
+                                    </StackPanel>
                     <ComboBox x:Name="TtsEngineBox" HorizontalAlignment="Stretch" Style="{StaticResource DarkCombo}"
                               SelectionChanged="TtsEngine_Changed"/>
 
@@ -786,10 +854,12 @@
 
                     <!-- HTTP 端点 -->
                     <StackPanel x:Name="TtsHttpBox" Visibility="Collapsed">
-                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}" Style="{StaticResource RowLabel}" Margin="0,14,0,6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,6">
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                            <ContentControl Style="{StaticResource HelpDot}"
+                                            ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsHttpEndpointHint]}"/>
+                        </StackPanel>
                         <TextBox x:Name="TtsHttpEndpointBox" LostFocus="TtsHttp_Changed"/>
-                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsHttpEndpointHint]}"
-                                   Style="{StaticResource RowLabel}" TextWrapping="Wrap" Margin="2,4,0,0"/>
 
                         <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ApiKey]}" Style="{StaticResource RowLabel}" Margin="0,12,0,6"/>
                         <PasswordBox x:Name="TtsHttpKeyBox" LostFocus="TtsHttp_Changed"/>
@@ -803,12 +873,15 @@
 
                     <!-- 本地命令行 -->
                     <StackPanel x:Name="TtsCliBox" Visibility="Collapsed">
-                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsCliCommand]}" Style="{StaticResource RowLabel}" Margin="0,14,0,6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,6">
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsCliCommand]}" Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>
+                            <ContentControl Style="{StaticResource HelpDot}"
+                                            ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsCliHint]}"/>
+                        </StackPanel>
                         <TextBox x:Name="TtsCliCommandBox" Height="64" AcceptsReturn="True" TextWrapping="Wrap"
                                  FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto"
                                  LostFocus="TtsCli_Changed"/>
-                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsCliHint]}"
-                                   Style="{StaticResource RowLabel}" TextWrapping="Wrap" Margin="2,6,0,0"/>
+                        
 
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                             <Button x:Name="TtsFetchVoicesButton"
@@ -832,9 +905,7 @@
                         <TextBox x:Name="TtsRateBox" Width="52" Margin="10,0,0,0" TextAlignment="Center"
                                  VerticalAlignment="Center" LostFocus="TtsRateBox_LostFocus"/>
                     </StackPanel>
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsRateHint]}"
-                               TextWrapping="Wrap" FontSize="11" Margin="2,6,0,0"
-                               Foreground="{DynamicResource MutedBrush}"/>
+                    
 
                     <Button x:Name="TtsPreviewButton"
                             Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[TtsPreview]}"
@@ -845,10 +916,11 @@
 
                                 <!-- 1. 连接与模型 -->
                                 <StackPanel x:Name="ConnPanel">
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetsTitle]}"
-                                               Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetsHint]}"
-                                               Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetsTitle]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresetsHint]}"/>
+                                    </StackPanel>
 
                                     <WrapPanel x:Name="ProviderPresetChips" Margin="0,2,0,4"/>
 
@@ -858,8 +930,11 @@
                                             HorizontalAlignment="Left" Margin="0,0,0,8"
                                             Click="SavePreset_Click"/>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Provider]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ProviderHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Provider]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ProviderHint]}"/>
+                                    </StackPanel>
                                     <WrapPanel>
                                         <RadioButton x:Name="ProviderDeepSeek" Content="DeepSeek" Style="{StaticResource Pill}"
                                                      GroupName="provider" IsChecked="True" Checked="Provider_Checked"/>
@@ -871,28 +946,31 @@
                                                      GroupName="provider" Checked="Provider_Checked"/>
                                     </WrapPanel>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[EndpointHint]}" Style="{StaticResource RowLabel}"/>
-                                    <TextBox x:Name="EndpointBox" Text="https://api.deepseek.com"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[EndpointHint]}"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="EndpointBox" Text="https://api.deepseek.com" Height="40" Padding="12,5"/>
 
                                     <TextBlock Text="API Key" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LocalOnly]}" Style="{StaticResource RowLabel}"/>
-                                    <PasswordBox x:Name="KeyBox" MinHeight="36" VerticalContentAlignment="Center"/>
+                                    <PasswordBox x:Name="KeyBox" Height="40" Padding="10,4" VerticalContentAlignment="Center"/>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelId]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelIdHint]}" Style="{StaticResource RowLabel}"/>
-                                    <TextBox x:Name="ModelIdBox" Text="deepseek-flash"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelId]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelIdHint]}"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="ModelCombo" HorizontalAlignment="Stretch" Height="40"
+                                              Style="{StaticResource DarkCombo}"
+                                              SelectionChanged="ModelCombo_Changed"/>
 
                                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                         <Button x:Name="FetchModelsButton"
                                                 Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[FetchModels]}"
                                                 Style="{StaticResource GhostButton}" Click="FetchModels_Click"/>
                                     </StackPanel>
-
-                                    <ScrollViewer x:Name="ModelChipsScroll" MaxHeight="150" Margin="0,8,0,0"
-                                                  VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                                        <WrapPanel x:Name="ModelChips"/>
-                                    </ScrollViewer>
 
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ConnStatus]}" Style="{StaticResource SectionTitle}"/>
                                     <Border Background="{DynamicResource BgBrush}" CornerRadius="8" Padding="12,10"
@@ -923,9 +1001,12 @@
                                 </StackPanel>
                                 <!-- 2. 生成参数 -->
                                 <StackPanel x:Name="GenPanel" Visibility="Collapsed">
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextLen]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextLenHint]}" Style="{StaticResource RowLabel}"/>
-                                    <TextBox x:Name="ContextBox" Text="8192"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextLen]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ContextLenHint]}"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="ContextBox" Height="40" Text="8192"/>
                                     <TextBlock x:Name="ContextWarn"
                                                Style="{StaticResource RowLabel}"
                                                Foreground="{DynamicResource AccentBrush}"
@@ -933,15 +1014,30 @@
                                                Margin="2,6,0,0"
                                                Visibility="Collapsed"/>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MaxReply]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MaxReplyHint]}" Style="{StaticResource RowLabel}"/>
-                                    <TextBox x:Name="MaxReplyBox" Text="800"/>
+
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExtraParams]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExtraParamsHint]}"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="ExtraParamsBox" MinHeight="60" AcceptsReturn="True"
+                                             TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                             LostFocus="ExtraParams_LostFocus"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MaxReply]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[MaxReplyHint]}"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="MaxReplyBox" Height="40" Text="800"/>
 
                                     <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Stream]}" Style="{StaticResource SectionTitle}"/>
                                     <CheckBox x:Name="StreamCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[StreamHint]}" IsChecked="True" Margin="2,0,0,4"/>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Temperature]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TemperatureHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Temperature]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[TemperatureHint]}"/>
+                                    </StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -950,12 +1046,15 @@
                                         <Slider x:Name="TempSlider" Grid.Column="0" Minimum="0" Maximum="2"
                                                 Value="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True"
                                                 VerticalAlignment="Center"/>
-                                        <TextBox Grid.Column="1" x:Name="TempBox" Text="1.00" Width="72"
+                                        <TextBox Grid.Column="1" x:Name="TempBox" Height="40" Text="1.00" Width="72"
                                                  Margin="12,0,0,0" HorizontalContentAlignment="Center"/>
                                     </Grid>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TopP]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TopPHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[TopP]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[TopPHint]}"/>
+                                    </StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -964,12 +1063,15 @@
                                         <Slider x:Name="TopPSlider" Grid.Column="0" Minimum="0.1" Maximum="1"
                                                 Value="1" TickFrequency="0.01" IsSnapToTickEnabled="True"
                                                 VerticalAlignment="Center"/>
-                                        <TextBox Grid.Column="1" x:Name="TopPBox" Text="1.00" Width="72"
+                                        <TextBox Grid.Column="1" x:Name="TopPBox" Height="40" Text="1.00" Width="72"
                                                  Margin="12,0,0,0" HorizontalContentAlignment="Center"/>
                                     </Grid>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[FreqPenalty]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[FreqPenaltyHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[FreqPenalty]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[FreqPenaltyHint]}"/>
+                                    </StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -978,12 +1080,15 @@
                                         <Slider x:Name="FreqSlider" Grid.Column="0" Minimum="0" Maximum="2"
                                                 Value="0" TickFrequency="0.1" IsSnapToTickEnabled="True"
                                                 VerticalAlignment="Center"/>
-                                        <TextBox Grid.Column="1" x:Name="FreqBox" Text="0.0" Width="72"
+                                        <TextBox Grid.Column="1" x:Name="FreqBox" Height="40" Text="0.0" Width="72"
                                                  Margin="12,0,0,0" HorizontalContentAlignment="Center"/>
                                     </Grid>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresPenalty]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresPenaltyHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresPenalty]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[PresPenaltyHint]}"/>
+                                    </StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -992,12 +1097,15 @@
                                         <Slider x:Name="PresSlider" Grid.Column="0" Minimum="0" Maximum="2"
                                                 Value="0" TickFrequency="0.1" IsSnapToTickEnabled="True"
                                                 VerticalAlignment="Center"/>
-                                        <TextBox Grid.Column="1" x:Name="PresBox" Text="0.0" Width="72"
+                                        <TextBox Grid.Column="1" x:Name="PresBox" Height="40" Text="0.0" Width="72"
                                                  Margin="12,0,0,0" HorizontalContentAlignment="Center"/>
                                     </Grid>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[StopWords]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[StopWordsHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[StopWords]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[StopWordsHint]}"/>
+                                    </StackPanel>
                                     <TextBox x:Name="StopWordsBox" AcceptsReturn="True" TextWrapping="Wrap"
                                              Height="60" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
 
@@ -1014,40 +1122,76 @@
                                                      Style="{StaticResource Pill}" Checked="Preset_Checked"/>
                                     </StackPanel>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryExtractSection]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryExtractHint]}" Style="{StaticResource RowLabel}"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                        <CheckBox x:Name="MemoryModelCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DualBrain]}"
-                                                  VerticalAlignment="Center" Checked="MemoryModel_Changed" Unchecked="MemoryModel_Changed"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryExtractSection]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryExtractHint]}"/>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelId]}"
-                                                   Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
-                                        <TextBox x:Name="MemoryModelBox" Width="330"
-                                                 VerticalAlignment="Center" LostFocus="MemoryModel_Changed"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <CheckBox x:Name="MemoryModelCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[DualBrain]}"
+                                                      VerticalAlignment="Center" Checked="MemoryModel_Changed" Unchecked="MemoryModel_Changed"/>
+                                            <ContentControl Style="{StaticResource HelpDot}"
+                                                            ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[DualBrainCostNote]}"/>
+                                        </StackPanel>
                                     </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}"
-                                                   Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
-                                        <TextBox x:Name="MemoryEndpointBox" Width="330"
-                                                 VerticalAlignment="Center" LostFocus="MemoryModel_Changed"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ApiKey]}"
-                                                   Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
-                                        <PasswordBox x:Name="MemoryKeyBox" Width="330" MinHeight="32"
+
+                                    <!-- 没开双脑时整段隐藏，只留上面那个开关 -->
+                                    <StackPanel x:Name="MemoryDualPanel" Visibility="Collapsed">
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryPresetTitle]}"
+                                                       Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                            <ContentControl Style="{StaticResource HelpDot}"
+                                                            ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryPresetHint]}"/>
+                                        </StackPanel>
+                                        <WrapPanel x:Name="MemoryPresetChips" Margin="0,2,0,4"/>
+                                        <Button x:Name="SaveMemoryPresetButton"
+                                                Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[SavePreset]}"
+                                                Style="{StaticResource GhostButton}"
+                                                HorizontalAlignment="Left" Margin="0,0,0,8"
+                                                Click="SaveMemoryPreset_Click"/>
+
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Endpoint]}"
+                                                       Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="MemoryEndpointBox" Width="330" Height="40" Padding="12,5"
                                                      VerticalAlignment="Center" LostFocus="MemoryModel_Changed"/>
+                                            <ContentControl Style="{StaticResource HelpDot}"
+                                                            ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryLeaveBlankHint]}"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ApiKey]}"
+                                                       Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
+                                            <PasswordBox x:Name="MemoryKeyBox" Width="330" Height="40" Padding="10,4"
+                                                         VerticalAlignment="Center" LostFocus="MemoryModel_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ModelId]}"
+                                                       Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
+                                            <ComboBox x:Name="MemoryModelCombo" Width="330" Height="40"
+                                                      VerticalAlignment="Center" Style="{StaticResource DarkCombo}"
+                                                      SelectionChanged="MemoryModelCombo_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ReasoningLevel]}"
+                                                       Style="{StaticResource RowLabel}" Width="70" VerticalAlignment="Center"/>
+                                            <ComboBox x:Name="MemoryReasoningBox" Width="330" Height="40" VerticalAlignment="Center" Style="{StaticResource DarkCombo}"
+                                                      SelectionChanged="MemoryReasoning_Changed"/>
+                                            <ContentControl Style="{StaticResource HelpDot}"
+                                                            ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryReasoningHint]}"/>
+                                        </StackPanel>
+                                        
+                                        
                                     </StackPanel>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[MemoryLeaveBlankHint]}"
-                                               Style="{StaticResource RowLabel}" Margin="0,6,0,0"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[DualBrainCostNote]}"
-                                               Style="{StaticResource RowLabel}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 </StackPanel>
 
                                 <!-- 3. 角色与身份 -->
                                 <StackPanel x:Name="DataPanel" Visibility="Collapsed">
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportSection]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportSection]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportHint]}"/>
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ExportThis]}" Style="{StaticResource GhostButton}"
                                                 Margin="0,0,8,0" Click="ExportCurrentChat_Click"/>
@@ -1055,8 +1199,11 @@
                                                 Click="ExportAllChats_Click"/>
                                     </StackPanel>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[BackupSection]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[BackupHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[BackupSection]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[BackupHint]}"/>
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[BackupButton]}" Style="{StaticResource PrimaryButton}"
                                                 Padding="14,8" Margin="0,0,8,0" Click="Backup_Click"/>
@@ -1064,8 +1211,11 @@
                                                 Click="OpenDataFolder_Click"/>
                                     </StackPanel>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreSection]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreSection]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreHint]}"/>
+                                    </StackPanel>
                                     <Button Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[RestoreButton]}"
                                             Style="{StaticResource GhostButton}" HorizontalAlignment="Left"
                                             Foreground="{DynamicResource DangerBrush}" Click="Restore_Click"/>
@@ -1074,8 +1224,11 @@
                                     <TextBox x:Name="DataPathBox" IsReadOnly="True" FontSize="11"/>
                                 </StackPanel>
                                 <StackPanel x:Name="UiPanel" Visibility="Collapsed">
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Theme]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[ThemeHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Theme]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[ThemeHint]}"/>
+                                    </StackPanel>
                                     <WrapPanel Margin="0,0,0,20">
                                         <RadioButton x:Name="ThemeDark" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[ThemeDark]}"
                                                      Style="{StaticResource Pill}" GroupName="theme"
@@ -1085,8 +1238,11 @@
                                                      Checked="Theme_Checked"/>
                                     </WrapPanel>
 
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Language]}" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageHint]}" Style="{StaticResource RowLabel}"/>
+                                                                        <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[Language]}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                        <ContentControl Style="{StaticResource HelpDot}"
+                                                        ToolTip="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageHint]}"/>
+                                    </StackPanel>
                                     <WrapPanel>
                                         <RadioButton x:Name="LangHans" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[Simplified]}"
                                                      Style="{StaticResource Pill}" GroupName="lang"
@@ -1101,9 +1257,7 @@
                                                      Style="{StaticResource Pill}" GroupName="lang"
                                                      Checked="Lang_Checked"/>
                                     </WrapPanel>
-                                    <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[LanguageNote]}"
-                                               TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"
-                                               Foreground="{DynamicResource MutedBrush}"/>
+                                    
 
 
                                 </StackPanel>
@@ -1318,7 +1472,7 @@
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                 <CheckBox x:Name="AutoMemoryCheck" Content="{Binding Source={x:Static loc:Loc.Instance}, Path=[AutoMemory]}"
                                           VerticalAlignment="Center" Checked="AutoMemory_Changed" Unchecked="AutoMemory_Changed"/>
-                                <TextBox x:Name="AutoMemoryIntervalBox" Width="46" Margin="10,0,6,0" LostFocus="AutoMemory_Changed"
+                                <TextBox x:Name="AutoMemoryIntervalBox" Width="52" Height="40" Padding="6,5" Margin="10,0,6,0" LostFocus="AutoMemory_Changed"
                                          VerticalAlignment="Center" TextAlignment="Center"/>
                                 <TextBlock Text="{Binding Source={x:Static loc:Loc.Instance}, Path=[AutoMemoryUnit]}"
                                            Style="{StaticResource RowLabel}" VerticalAlignment="Center"/>

@@ -7,8 +7,10 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -165,12 +167,12 @@ public partial class MainWindow : Window
         ContextBox.LostFocus += (_, _) => ApplyContextLength();
         MaxReplyBox.LostFocus += (_, _) => _settings.MaxReplyTokens = ParseInt(MaxReplyBox.Text, 800);
         EndpointBox.LostFocus += (_, _) => _settings.Endpoint = EndpointBox.Text.Trim();
-        ModelIdBox.LostFocus += (_, _) => _settings.ModelId = ModelIdBox.Text.Trim();
+        
 
         // 改了金钥／端点／模型，状态灯就回到「尚未测试」，避免显示过期的绿灯
         KeyBox.PasswordChanged += (_, _) => ResetConnState();
         EndpointBox.TextChanged += (_, _) => ResetConnState();
-        ModelIdBox.TextChanged += (_, _) => ResetConnState();
+        
         Closing += (_, _) => SaveSettingsFromUi();
         Closed += (_, _) => _tts.Dispose();
 
@@ -190,8 +192,13 @@ public partial class MainWindow : Window
         LoadTtsSettings();
 
         // 設定是晚於 LoadChat 載入的，所以這裡再刷一次狀態行，
-        // 否則啟動時會顯示預設模型名
-        UpdateUsageStrip(null, 0);
+        // 否則啟動時會顯示預設模型名。
+        // 帶 null 會把 LoadChat 剛恢復的用量洗掉，所以要從快照取。
+        var startupSnapshot = LoadUsageSnapshot();
+        UpdateUsageStrip(startupSnapshot?.Usage, startupSnapshot?.TokensPerSecond ?? 0);
+
+        // 本机服务（Ollama 等）的上下文长度会随显存变，每次启动重探一遍
+        _ = RefreshLocalContextCapAsync();
         UpdateSendState();
 
         MaybeShowOnboarding();
@@ -498,28 +505,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new Dialogs.InputDialog(
-            Loc.Instance.T("Rename"),
-            Loc.Instance.T("Name"),
-            _menuTarget.Name,
-            Loc.Instance.T("Save"))
-        {
-            Owner = this
-        };
-
-        if (dialog.ShowDialog() != true || dialog.Value.Length == 0)
+        if (!ShowInputDialog(
+                Loc.Instance.T("Rename"),
+                Loc.Instance.T("Name"),
+                _menuTarget.Name,
+                Loc.Instance.T("Save"),
+                out var newName) || newName.Length == 0)
         {
             return;
         }
 
-        _db.RenameCharacter(_menuTarget.Id, dialog.Value);
+        _db.RenameCharacter(_menuTarget.Id, newName);
 
         // 改的是目前开着的角色时，标题与右侧面板一起更新
         if (_card is not null && _card.Id == _menuTarget.Id)
         {
-            _card = _card with { Name = dialog.Value };
-            _character.Name = dialog.Value;
-            AvatarInitial.Text = dialog.Value.Length > 0 ? dialog.Value[..1] : "?";
+            _card = _card with { Name = newName };
+            _character!.Name = newName;
+            AvatarInitial.Text = newName.Length > 0 ? newName[..1] : "?";
 
             if (CharacterPanel.Visibility == Visibility.Visible)
             {
@@ -808,17 +811,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new Dialogs.InputDialog(Loc.Instance.T("RenameChat"), Loc.Instance.T("RenamingChat"), _menuChatTitle, Loc.Instance.T("Save"))
-        {
-            Owner = this
-        };
-
-        if (dialog.ShowDialog() != true || dialog.Value.Length == 0)
+        if (!ShowInputDialog(
+                Loc.Instance.T("RenameChat"),
+                Loc.Instance.T("RenamingChat"),
+                _menuChatTitle,
+                Loc.Instance.T("Save"),
+                out var chatName) || chatName.Length == 0)
         {
             return;
         }
 
-        _db.RenameChat(_menuChatId, dialog.Value);
+        _db.RenameChat(_menuChatId, chatName);
         LoadSidebar();
     }
 
@@ -941,7 +944,10 @@ public partial class MainWindow : Window
     {
         // 记忆整理用哪个模型（这项在设置里，不在记忆页）
         MemoryModelCheck.IsChecked = _db.GetSetting("memory_model_enabled") == "1";
-        MemoryModelBox.Text = _db.GetSetting("memory_model_id") ?? "";
+        LoadMemoryModelCombo();
+        LoadMemoryReasoning();
+        LoadMemoryPresets();
+        UpdateMemoryDualVisibility();
         MemoryEndpointBox.Text = _db.GetSetting("memory_model_endpoint") ?? "";
         MemoryKeyBox.Password = _db.GetSecret("memory_model_key");
         // 语言要先套用，后面拼出来的文字才会是对的
@@ -1002,6 +1008,8 @@ public partial class MainWindow : Window
         _settings.ContextLength = ParseInt(_db.GetSetting("context_length"), 8192);
         _settings.MaxReplyTokens = ParseInt(_db.GetSetting("max_reply"), 800);
         _settings.Stream = _db.GetSetting("stream") != "0";
+        _settings.ReasoningLevel = ReasoningLevels.Normalize(_db.GetSetting("reasoning_level"));
+        _settings.ExtraParams = _db.GetSetting("extra_params") ?? "";
         _settings.PersonaName = _db.GetSetting("persona") is { Length: > 0 } p ? p : "我";
 
         var key = _db.GetSecret("api_key");
@@ -1046,7 +1054,7 @@ public partial class MainWindow : Window
         MaxReplyBox.Text = _settings.MaxReplyTokens.ToString();
         StreamCheck.IsChecked = _settings.Stream;
         EndpointBox.Text = _settings.Endpoint;
-        ModelIdBox.Text = _settings.ModelId;
+        SetModelIdDisplay(_settings.ModelId);
         LoadCachedModels();
     }
 
@@ -1094,6 +1102,8 @@ public partial class MainWindow : Window
         _db.SetSetting("context_length", _settings.ContextLength.ToString());
         _db.SetSetting("max_reply", _settings.MaxReplyTokens.ToString());
         _db.SetSetting("stream", _settings.Stream ? "1" : "0");
+        _db.SetSetting("reasoning_level", ReasoningLevels.Normalize(_settings.ReasoningLevel));
+        _db.SetSetting("extra_params", _settings.ExtraParams);
         _db.SetSetting("persona", _settings.PersonaName);
         _db.SetSetting("language", Loc.Instance.Language);
     }
@@ -1199,12 +1209,14 @@ public partial class MainWindow : Window
             });
         }
 
-        // 切對話時狀態行也要跟上：拿最後一條帶用量的訊息來顯示
+        // 切对话时状态行也要跟上。
+        // 用量能从最后一条带用量的消息里捞出来，速度只能靠存档。
         var lastUsage = _messages
             .Select(m => ParseUsage(m.UsageText))
-            .LastOrDefault(u => u is not null);
+            .LastOrDefault(u => u is not null)
+            ?? LoadUsageSnapshot()?.Usage;
 
-        UpdateUsageStrip(lastUsage, 0);
+        UpdateUsageStrip(lastUsage, LoadUsageSnapshot()?.TokensPerSecond ?? 0);
 
         if (_messages.Count == 0 && _card is not null && !string.IsNullOrWhiteSpace(_card.FirstMessage))
         {
@@ -1366,7 +1378,7 @@ public partial class MainWindow : Window
 
         _settings.ApiKey = KeyBox.Password;
         _settings.Endpoint = EndpointBox.Text.Trim();
-        _settings.ModelId = ModelIdBox.Text.Trim();
+        
 
         _testing = true;
         TestButton.IsEnabled = false;
@@ -1891,17 +1903,17 @@ public partial class MainWindow : Window
 
     private void WbAddBook_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Dialogs.InputDialog(
-            Loc.Instance.Pick("新建世界书", "新建世界書"),
-            Loc.Instance.Pick("书名", "書名"),
-            Loc.Instance.Pick("新世界", "新世界"),
-            Loc.Instance.Pick("创建", "建立")) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Value.Length == 0)
+        if (!ShowInputDialog(
+                Loc.Instance.Pick("新建世界书", "新建世界書"),
+                Loc.Instance.Pick("书名", "書名"),
+                Loc.Instance.Pick("新世界", "新世界"),
+                Loc.Instance.Pick("创建", "建立"),
+                out var bookName) || bookName.Length == 0)
         {
             return;
         }
 
-        var id = _db.SaveWorldBook(new WorldBook("", dialog.Value, ""));
+        var id = _db.SaveWorldBook(new WorldBook("", bookName, ""));
         WbLoadBooks(id);
         WbHint.Text = Loc.Instance.Pick("已建好，接着加条目。", "已建好，接著加條目。");
     }
@@ -2249,6 +2261,13 @@ public partial class MainWindow : Window
             }
 
             CharacterPanel.Visibility = Visibility.Visible;
+
+            // 面板开着的时候，这个按钮就没意义了，藏起来免得重复
+            if (CharacterInfoButton is not null)
+            {
+                CharacterInfoButton.Visibility = Visibility.Collapsed;
+            }
+
             return;
         }
 
@@ -2260,6 +2279,11 @@ public partial class MainWindow : Window
         CharacterPanel.Visibility = Visibility.Collapsed;
         InfoColumn.Width = new GridLength(0);
         InfoColumn.MinWidth = 0;
+
+        if (CharacterInfoButton is not null)
+        {
+            CharacterInfoButton.Visibility = Visibility.Visible;
+        }
     }
 
     private static (string Author, string Version, List<string> Tags) ReadCardMeta(string rawJson)
@@ -2346,6 +2370,15 @@ public partial class MainWindow : Window
         }
 
         _settings.ApiKey = KeyBox.Password;
+
+        // 这个模型还没登记过上限，先自动探一下，探不到才问人。
+        // 问的时候给了「先按默认值发送」的出口，不会因为不知道上限就发不出去。
+        CancelCurrentSend = false;
+        await EnsureModelContextAsync();
+        if (CancelCurrentSend)
+        {
+            return;
+        }
 
         var userId = _db.AddMessage(_chatId, "user", text);
         _messages.Add(new ChatMessage { Id = userId, Role = MessageRole.User, Text = text });
@@ -2451,9 +2484,8 @@ public partial class MainWindow : Window
         reply.Text = finalText;
         reply.UsageText = FormatUsage(run.Usage);
         reply.Id = _engine.SaveAssistant(_chatId, finalText, run.Usage);
-
+        SaveUsageSnapshot(run.Usage, _engine.LastTokensPerSecond);
         UpdateUsageStrip(run.Usage, _engine.LastTokensPerSecond);
-
         ScrollToBottom();
         await MaybeAutoComposeMemory();
         AutoSpeakReply(reply.Text);
@@ -2467,39 +2499,464 @@ public partial class MainWindow : Window
     /// </summary>
     private void UpdateUsageStrip(Usage? usage, double tokensPerSecond)
     {
-        if (UsageStrip is null)
+        if (SpeedChip is null)
         {
             return;
         }
 
-        var parts = new List<string>();
+        var speedText = tokensPerSecond > 0
+            ? string.Format(Loc.Instance.T("UsageSpeed"), tokensPerSecond)
+            : "";
 
-        if (tokensPerSecond > 0)
-        {
-            parts.Add(string.Format(Loc.Instance.T("UsageSpeed"), tokensPerSecond));
-        }
+        var cacheText = "";
+        var contextText = "";
 
         if (usage is not null && usage.PromptTokens > 0)
         {
             // 缓存命中率：命中 ÷ (命中 + 未命中)。有些服务不给这两个数，就不显示
-            var total = usage.CacheHit + usage.CacheMiss;
-            if (total > 0)
+            var cacheTotal = usage.CacheHit + usage.CacheMiss;
+            if (cacheTotal > 0)
             {
-                parts.Add(string.Format(Loc.Instance.T("UsageCache"), usage.CacheHit * 100.0 / total));
+                cacheText = string.Format(Loc.Instance.T("UsageCache"), usage.CacheHit * 100.0 / cacheTotal);
             }
 
-            // 上下文占用：这次的 prompt 占设定的上下文多少
-            var cap = _settings.ContextLength;
+            // 上下文占用：这次的 prompt 占「这个模型的上限」多少。
+            // 没登记过上限就退回设置里那个数，至少不会空着。
+            var cap = ResolveModelContextCap(_settings.ModelId) ?? _settings.ContextLength;
             if (cap > 0)
             {
-                parts.Add(string.Format(Loc.Instance.T("UsageContext"), usage.PromptTokens * 100.0 / cap));
+                contextText = string.Format(
+                    Loc.Instance.T("UsageContext"),
+                    FormatPercent(usage.PromptTokens * 100.0 / cap));
             }
         }
 
-        var model = string.IsNullOrWhiteSpace(_settings.ModelId) ? "—" : _settings.ModelId;
-        parts.Add(model);
+        UpdateComposerModelLabel();
 
-        UsageStrip.Text = parts.Count > 0 ? string.Join("  ·  ", parts) : Loc.Instance.T("UsageNoData");
+        // 四块各自独立，谁没内容谁就收起，分隔点跟着邻居走
+        SetChip(SpeedChip, SpeedButton, speedText);
+        SetChip(CacheChip, CacheButton, cacheText);
+        SetChip(ContextChip, UsageButton, contextText);
+
+        var hasSpeed = speedText.Length > 0;
+        var hasCache = cacheText.Length > 0;
+        var hasContext = contextText.Length > 0;
+
+        SetVisible(SepAfterSpeed, hasSpeed && (hasCache || hasContext));
+        SetVisible(SepAfterCache, hasCache && hasContext);
+        SetVisible(UsageSeparator, hasSpeed || hasCache || hasContext);
+    }
+
+    /// <summary>一块的状态行小字：有内容就显示，没有就整块藏起来。</summary>
+    private static void SetChip(System.Windows.Controls.TextBlock? text, UIElement? host, string value)
+    {
+        if (text is not null)
+        {
+            text.Text = value;
+        }
+
+        SetVisible(host, value.Length > 0);
+    }
+
+    private static void SetVisible(UIElement? element, bool visible)
+    {
+        if (element is not null)
+        {
+            element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+    // ── 状态快照 ─────────────────────────────
+
+    /// <summary>
+    /// 状态行的一次快照：用量 + 那一次的吐字速度 + 提示词各段占多少字。
+    /// 明细面板的百分比都是估算，靠这几个字数除以「每 token 多少字」。
+    /// </summary>
+    private sealed record UsageSnapshot(
+        Usage? Usage,
+        double TokensPerSecond,
+        int SystemChars = 0,
+        int WorldChars = 0,
+        int MemoryChars = 0,
+        int HistoryChars = 0,
+        double CharsPerToken = 0);
+
+    private string UsageSnapshotKey =>
+        string.IsNullOrWhiteSpace(_chatId) ? "usage_snapshot_default" : "usage_snapshot_" + _chatId;
+
+    /// <summary>
+    /// 把这次的速度和用量记下来，重启后状态行还能显示。
+    /// 用量在消息里也有一份，但速度没人存，只能放这里。
+    /// </summary>
+    private void SaveUsageSnapshot(Usage? usage, double tokensPerSecond)
+    {
+        if (usage is null && tokensPerSecond <= 0)
+        {
+            return;
+        }
+
+        var historyChars = _messages.Sum(m => m.Text?.Length ?? 0);
+
+        var snapshot = new UsageSnapshot(
+            usage,
+            tokensPerSecond,
+            _engine.LastSystemChars,
+            _engine.LastWorldChars,
+            _engine.LastMemoryChars,
+            historyChars,
+            _engine.LastRatio);
+
+        _db.SetSetting(UsageSnapshotKey, JsonSerializer.Serialize(snapshot));
+    }
+
+    /// <summary>读回上次的快照；没有就回 null。</summary>
+    private UsageSnapshot? LoadUsageSnapshot()
+    {
+        var json = _db.GetSetting(UsageSnapshotKey);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<UsageSnapshot>(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // ── 模型的上下文上限 ─────────────────────────────
+    // 接口不给这个数，只能问人。一个模型问一次，之后都用记下的。
+
+    private static string ContextCapKey(string modelId) => "ctx_cap_" + modelId.Trim().ToLowerInvariant();
+
+    /// <summary>上限的来源：接口探测 / 内置表猜 / 用户手填 / 用户跳过用默认。</summary>
+    private static string ContextCapSourceKey(string modelId) =>
+        "ctx_cap_src_" + modelId.Trim().ToLowerInvariant();
+
+    /// <summary>写上限，同时记下这个数是怎么来的——猜的要能被用户改。</summary>
+    private void SaveContextCap(string modelId, int tokens, string source)
+    {
+        _db.SetSetting(ContextCapKey(modelId), tokens.ToString());
+        _db.SetSetting(ContextCapSourceKey(modelId), source);
+    }
+
+    /// <summary>这个上限是内置表猜的吗（猜的才提示用户去改）。</summary>
+    private bool IsContextCapGuessed(string? modelId)
+    {
+        if (string.IsNullOrWhiteSpace(modelId))
+        {
+            return false;
+        }
+
+        return _db.GetSetting(ContextCapSourceKey(modelId)) == ContextWindowProbe.SourceBuiltin;
+    }
+    /// <summary>读某个模型记录过的上下文上限；没记录过回 null。</summary>
+    private int? ResolveModelContextCap(string? modelId)
+    {
+        if (string.IsNullOrWhiteSpace(modelId))
+        {
+            return null;
+        }
+
+        var raw = _db.GetSetting(ContextCapKey(modelId));
+        return int.TryParse(raw, out var cap) && cap > 0 ? cap : null;
+    }
+
+    /// <summary>
+    /// 第一次用这个模型时问一下它能吃多少上下文。
+    /// 用户取消就当「不知道」，记成设置里那个数，免得每次发消息都问。
+    /// </summary>
+    private async Task EnsureModelContextAsync()
+    {
+        var model = _settings.ModelId;
+        if (string.IsNullOrWhiteSpace(model) || ResolveModelContextCap(model) is not null)
+        {
+            return;
+        }
+
+        // 先问接口，问不到再查内置表；都失败才麻烦用户
+        ContextWindowProbe.ProbeResult? probed = null;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            probed = await ContextWindowProbe.ProbeAsync(
+                _settings.Endpoint, _settings.ApiKey, model, timeout.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException)
+        {
+            // 探测失败不算错，继续走兜底
+        }
+
+        if (probed is { Tokens: > 0 })
+        {
+            SaveContextCap(model, probed.Tokens, probed.Source);
+            return;
+        }
+
+        DialogScrim.Visibility = Visibility.Visible;
+        try
+        {
+            var dialog = new Dialogs.ContextCapDialog(model, _settings.ContextLength)
+            {
+                Owner = this
+            };
+
+            dialog.ShowDialog();
+
+            switch (dialog.Outcome)
+            {
+                case Dialogs.ContextCapOutcome.Saved:
+                    SaveContextCap(model, dialog.ResultTokens, "user");
+                    break;
+
+                case Dialogs.ContextCapOutcome.SkipWithDefault:
+                    // 不想填就算了，用设置里的数先跑，绝不拦着发消息
+                    SaveContextCap(model, _settings.ContextLength, "default");
+                    break;
+
+                case Dialogs.ContextCapOutcome.CancelSend:
+                    CancelCurrentSend = true;
+                    break;
+            }
+        }
+        finally
+        {
+            DialogScrim.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>用户在「模型上限」弹窗里选了取消，这一次就不发了。</summary>
+    private bool CancelCurrentSend { get; set; }
+
+    /// <summary>
+    /// 本机服务每次启动重探一次上下文上限。
+    /// Ollama 会按显存动态给，缓存里的旧值可能已经不对了。
+    /// </summary>
+    private async Task RefreshLocalContextCapAsync()
+    {
+        var model = _settings.ModelId;
+        if (string.IsNullOrWhiteSpace(model) || !ContextWindowProbe.IsLocalEndpoint(_settings.Endpoint))
+        {
+            return;
+        }
+
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+            var probed = await ContextWindowProbe.ProbeAsync(
+                _settings.Endpoint, _settings.ApiKey, model, timeout.Token);
+
+            if (probed is { Tokens: > 0 })
+            {
+                SaveContextCap(model, probed.Tokens, probed.Source);
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException)
+        {
+            // 探测不到就沿用旧值，不打扰
+        }
+    }
+    /// <summary>百分比：够 1% 就取整，不到就给一位小数，别显示成 0%。</summary>
+    private static string FormatPercent(double percent)
+    {
+        if (percent >= 1)
+        {
+            return percent.ToString("0");
+        }
+
+        return percent <= 0 ? "0" : percent.ToString("0.0");
+    }
+
+    // ── 上下文明细 ─────────────────────────────
+
+    /// <summary>点「上下文」那一小块：弹出「都花在哪」。</summary>
+    private void UsageButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ContextPopupPanel is null || ContextPopup is null)
+        {
+            return;
+        }
+
+        BuildContextPanel();
+        ContextPopup.IsOpen = !ContextPopup.IsOpen;
+    }
+
+    /// <summary>
+    /// 拼出明细面板。总量取接口给的真实值，分项只能按字数估，所以整块标「约」。
+    /// </summary>
+    private void BuildContextPanel()
+    {
+        ContextPopupPanel.Children.Clear();
+
+        var snapshot = LoadUsageSnapshot();
+        var used = snapshot?.Usage?.PromptTokens ?? 0;
+        var cap = ResolveModelContextCap(_settings.ModelId) ?? _settings.ContextLength;
+        var ratio = cap > 0 ? Math.Clamp(used * 1.0 / cap, 0, 1) : 0;
+
+        var head = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var headText = new TextBlock
+        {
+            Text = string.Format(Loc.Instance.T("UsageContext"), FormatPercent(ratio * 100)),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        headText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+
+        var numbers = new TextBlock
+        {
+            Text = $"~{FormatTokens(used)} / {FormatTokens(cap)}",
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        numbers.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        Grid.SetColumn(numbers, 1);
+
+        head.Children.Add(headText);
+        head.Children.Add(numbers);
+        ContextPopupPanel.Children.Add(head);
+
+        // 上限不是问来的/探来的，而是按型号猜的，就给个改正入口
+        var capSource = _settings.ModelId is null
+            ? null
+            : _db.GetSetting(ContextCapSourceKey(_settings.ModelId));
+
+        if (capSource is "builtin" or "default")
+        {
+            var fix = new Button
+            {
+                Content = capSource == "builtin"
+                    ? Loc.Instance.T("CapGuessedHint")
+                    : Loc.Instance.T("CapDefaultHint"),
+                Style = (Style)FindResource("GhostButton"),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(0),
+                FontSize = 11,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+
+            fix.Click += (_, _) =>
+            {
+                ContextPopup.IsOpen = false;
+                FixContextCapManually();
+            };
+
+            ContextPopupPanel.Children.Add(fix);
+        }
+
+        var barBg = new Border { Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 0, 12) };
+        barBg.SetResourceReference(Border.BackgroundProperty, "BorderBrush");
+
+        var bar = new Grid();
+        bar.Children.Add(barBg);
+
+        if (ratio > 0)
+        {
+            var fill = new Border
+            {
+                Height = 4,
+                CornerRadius = new CornerRadius(2),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Width = Math.Max(4, 300 * ratio)
+            };
+            fill.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
+            bar.Children.Add(fill);
+        }
+
+        ContextPopupPanel.Children.Add(bar);
+
+        var perToken = snapshot is { CharsPerToken: > 0 } ? snapshot.CharsPerToken : 2.0;
+        var rows = new (string Label, int Chars)[]
+        {
+            (Loc.Instance.T("CtxSystem"), snapshot?.SystemChars ?? 0),
+            (Loc.Instance.T("CtxWorld"), snapshot?.WorldChars ?? 0),
+            (Loc.Instance.T("CtxMemory"), snapshot?.MemoryChars ?? 0),
+            (Loc.Instance.T("CtxHistory"), snapshot?.HistoryChars ?? 0)
+        };
+
+        foreach (var (label, chars) in rows)
+        {
+            if (chars <= 0)
+            {
+                continue;
+            }
+
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 5) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var name = new TextBlock { Text = "· " + label, FontSize = 12 };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+
+            var amount = new TextBlock { Text = "~" + FormatTokens((int)(chars / perToken)), FontSize = 12 };
+            amount.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+            Grid.SetColumn(amount, 1);
+
+            row.Children.Add(name);
+            row.Children.Add(amount);
+            ContextPopupPanel.Children.Add(row);
+        }
+
+        var note = new TextBlock
+        {
+            Text = used > 0 ? Loc.Instance.T("CtxEstimated") : Loc.Instance.T("CtxNoData"),
+            FontSize = 10,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 6, 0, 0)
+        };
+        note.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        ContextPopupPanel.Children.Add(note);
+    }
+
+    /// <summary>用户点「修正」：直接开那个选档位的弹窗，存下来的就算手填。</summary>
+    private void FixContextCapManually()
+    {
+        var model = _settings.ModelId;
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            return;
+        }
+
+        var current = ResolveModelContextCap(model) ?? _settings.ContextLength;
+
+        DialogScrim.Visibility = Visibility.Visible;
+        try
+        {
+            var dialog = new Dialogs.ContextCapDialog(model, current) { Owner = this };
+            dialog.ShowDialog();
+
+            if (dialog.Outcome == Dialogs.ContextCapOutcome.Saved)
+            {
+                SaveContextCap(model, dialog.ResultTokens, "user");
+                BuildContextPanel();
+                ContextPopup.IsOpen = true;
+            }
+        }
+        finally
+        {
+            DialogScrim.Visibility = Visibility.Collapsed;
+        }
+    }
+    /// <summary>token 数用 K / M 缩写，太长看不下去。</summary>
+    private static string FormatTokens(int tokens)
+    {
+        if (tokens >= 1_000_000)
+        {
+            return (tokens / 1_000_000.0).ToString("0.#") + "M";
+        }
+
+        if (tokens >= 10_000)
+        {
+            return (tokens / 1000.0).ToString("0.#") + "K";
+        }
+
+        return tokens.ToString("N0");
     }
     /// <summary>把存起来的用量 JSON 解回来；解不出来当没有。</summary>
     private static Usage? ParseUsage(string? json)
@@ -2891,20 +3348,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new InputDialog(
-            Loc.Instance.T("SavePreset"),
-            Loc.Instance.T("PresetName"),
-            Loc.Instance.Pick("我的预设", "我的預設"))
-        {
-            Owner = this
-        };
-
-        if (dialog.ShowDialog() != true)
+        if (!ShowInputDialog(
+                Loc.Instance.T("SavePreset"),
+                Loc.Instance.T("PresetName"),
+                Loc.Instance.Pick("我的预设", "我的預設"),
+                null,
+                out var presetName))
         {
             return;
         }
 
-        var name = dialog.Value;
+        var name = presetName;
         if (name.Length == 0)
         {
             return;
@@ -2915,7 +3369,7 @@ public partial class MainWindow : Window
             name,
             _settings.Model,
             EndpointBox.Text.Trim(),
-            ModelIdBox.Text.Trim(),
+            _settings.ModelId,
             KeyBox.Password);
 
         _presets.RemoveAll(p => p.Name == name);
@@ -2939,7 +3393,7 @@ public partial class MainWindow : Window
         _suppressProviderChecked = false;
 
         EndpointBox.Text = preset.Endpoint;
-        ModelIdBox.Text = preset.ModelId;
+        SetModelIdDisplay(preset.ModelId);
         KeyBox.Password = preset.ApiKey;
 
         ShowModelChips(Array.Empty<string>());
@@ -3487,6 +3941,498 @@ public partial class MainWindow : Window
     }
 
     /// <summary>语言切换：立刻套用到所有绑定，并记进资料库。</summary>
+    // ── 输入框下方的模型 / 推理等级选择器 ───────────────
+
+    /// <summary>点模型名：弹出两层菜单。</summary>
+    private void ComposerModel_Click(object sender, RoutedEventArgs e)
+    {
+        ShowComposerRoot();
+        ComposerPopup.IsOpen = true;
+    }
+
+    /// <summary>菜单首页：模型、推理等级两行。</summary>
+    private void ShowComposerRoot()
+    {
+        ComposerPopupPanel.Children.Clear();
+
+        ComposerPopupPanel.Children.Add(BuildMenuRow(
+            Loc.Instance.T("ModelId"),
+            string.IsNullOrWhiteSpace(_settings.ModelId) ? "—" : _settings.ModelId,
+            ShowComposerModelList));
+
+        ComposerPopupPanel.Children.Add(BuildMenuRow(
+            Loc.Instance.T("ReasoningLevel"),
+            LevelLabel(_settings.ReasoningLevel),
+            ShowComposerLevelList));
+    }
+
+    /// <summary>模型清单：用上次抓到的缓存，没有就提示去设置里抓。</summary>
+    private void ShowComposerModelList()
+    {
+        ComposerPopupPanel.Children.Clear();
+        ComposerPopupPanel.Children.Add(BuildMenuBackRow(ShowComposerRoot));
+
+        var cached = _db.GetSetting("model_list");
+        var models = string.IsNullOrWhiteSpace(cached)
+            ? new List<string>()
+            : cached.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+
+        if (models.Count == 0)
+        {
+            ComposerPopupPanel.Children.Add(BuildMenuNote(Loc.Instance.T("ComposerNoModels")));
+        }
+
+        foreach (var model in models)
+        {
+            ComposerPopupPanel.Children.Add(BuildMenuOption(
+                model,
+                model.Equals(_settings.ModelId, StringComparison.OrdinalIgnoreCase),
+                () => PickModel(model)));
+        }
+
+        
+    }
+
+    /// <summary>推理等级：关 / 低 / 中 / 高。</summary>
+    private void ShowComposerLevelList()
+    {
+        ComposerPopupPanel.Children.Clear();
+        ComposerPopupPanel.Children.Add(BuildMenuBackRow(ShowComposerRoot));
+
+        var current = ReasoningLevels.Normalize(_settings.ReasoningLevel);
+        foreach (var level in new[] { ReasoningLevels.Off, ReasoningLevels.Low, ReasoningLevels.Medium, ReasoningLevels.High })
+        {
+            var captured = level;
+            ComposerPopupPanel.Children.Add(BuildMenuOption(
+                LevelLabel(level),
+                level == current,
+                () => PickLevel(captured)));
+        }
+    }
+
+    private void PickModel(string model)
+    {
+        _settings.ModelId = model;
+        SetModelIdDisplay(model);
+        _db.SetSetting("model_id", model);
+
+        ComposerPopup.IsOpen = false;
+        UpdateUsageStrip(null, 0);
+        ResetConnState();
+    }
+
+    private void PickLevel(string level)
+    {
+        _settings.ReasoningLevel = level;
+        _db.SetSetting("reasoning_level", level);
+
+        ComposerPopup.IsOpen = false;
+        UpdateComposerModelLabel();
+    }
+
+    private static string LevelLabel(string? level) => ReasoningLevels.Normalize(level) switch
+    {
+        ReasoningLevels.Off => Loc.Instance.T("ReasoningOff"),
+        ReasoningLevels.Low => Loc.Instance.T("ReasoningLow"),
+        ReasoningLevels.High => Loc.Instance.T("ReasoningHigh"),
+        _ => Loc.Instance.T("ReasoningMedium")
+    };
+
+    /// <summary>一行「标题 … 值 ›」。</summary>
+    private Border BuildMenuRow(string label, string value, Action onClick)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var title = new TextBlock { Text = label, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(title, 0);
+        grid.Children.Add(title);
+
+        var text = new TextBlock
+        {
+            Text = value,
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(24, 0, 6, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        var arrow = new TextBlock { Text = "›", FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+        arrow.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        Grid.SetColumn(arrow, 2);
+        grid.Children.Add(arrow);
+
+        return WrapAsRow(grid, onClick);
+    }
+
+    private Border BuildMenuBackRow(Action onClick)
+    {
+        var text = new TextBlock { Text = "‹ " + Loc.Instance.T("ComposerBack"), FontSize = 12 };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        return WrapAsRow(text, onClick);
+    }
+
+    private Border BuildMenuOption(string label, bool selected, Action onClick)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var text = new TextBlock
+        {
+            Text = label,
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Grid.SetColumn(text, 0);
+        grid.Children.Add(text);
+
+        if (selected)
+        {
+            var tick = new TextBlock
+            {
+                Text = "✓",
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            };
+            tick.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+            Grid.SetColumn(tick, 1);
+            grid.Children.Add(tick);
+        }
+
+        return WrapAsRow(grid, onClick);
+    }
+
+    private Border BuildMenuNote(string text)
+    {
+        var block = new TextBlock
+        {
+            Text = text,
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(10, 6, 10, 6)
+        };
+        block.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        return new Border { Child = block };
+    }
+
+    /// <summary>把内容包成可点击的一行。</summary>
+    private Border WrapAsRow(UIElement content, Action onClick)
+    {
+        var border = new Border
+        {
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(10, 8, 10, 8),
+            Background = Brushes.Transparent,
+            Cursor = Cursors.Hand,
+            Child = content
+        };
+
+        border.MouseLeftButtonUp += (_, _) => onClick();
+        border.MouseEnter += (_, _) => border.SetResourceReference(Border.BackgroundProperty, "SurfaceAltBrush");
+        border.MouseLeave += (_, _) => border.Background = Brushes.Transparent;
+
+        return border;
+    }
+
+    /// <summary>刷新输入框上方那颗模型按钮上的字。</summary>
+    private void UpdateComposerModelLabel()
+    {
+        if (ComposerModelText is null)
+        {
+            return;
+        }
+
+        var model = string.IsNullOrWhiteSpace(_settings.ModelId) ? "—" : _settings.ModelId;
+        ComposerModelText.Text = $"{model}  ·  {LevelLabel(_settings.ReasoningLevel)}";
+    }
+    // ── 副脑的模型选择 ─────────────────────────────
+
+    private bool _loadingMemoryModel;
+
+    /// <summary>副脑的模型下拉：清单跟主对话共用，末尾同样有「添加模型」。</summary>
+    private void LoadMemoryModelCombo()
+    {
+        if (MemoryModelCombo is null)
+        {
+            return;
+        }
+
+        var cached = (_db.GetSetting("model_list") ?? "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+
+        var current = (_db.GetSetting("memory_model_id") ?? "").Trim();
+        if (current.Length > 0 && !cached.Any(x => x.Equals(current, StringComparison.OrdinalIgnoreCase)))
+        {
+            cached.Insert(0, current);
+        }
+
+        cached.Add(AddModelItem);
+
+        _loadingMemoryModel = true;
+        MemoryModelCombo.ItemsSource = cached;
+        MemoryModelCombo.SelectedItem = cached.FirstOrDefault(x => x.Equals(current, StringComparison.OrdinalIgnoreCase));
+        _loadingMemoryModel = false;
+    }
+
+    private void MemoryModelCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingMemoryModel || MemoryModelCombo?.SelectedItem is not string model)
+        {
+            return;
+        }
+
+        if (model == AddModelItem)
+        {
+            Dispatcher.BeginInvoke(new Action(PromptAddMemoryModel), System.Windows.Threading.DispatcherPriority.Background);
+            return;
+        }
+
+        _db.SetSetting("memory_model_id", model);
+    }
+
+    /// <summary>「添加模型」：给副脑手填一个名字。</summary>
+    private void PromptAddMemoryModel()
+    {
+        var current = _db.GetSetting("memory_model_id") ?? "";
+        SelectMemoryModel(current);
+
+        if (!ShowInputDialog(
+                Loc.Instance.T("AddModel"),
+                Loc.Instance.T("AddModelHint"),
+                "",
+                Loc.Instance.T("Save"),
+                out var name) || name.Trim().Length == 0)
+        {
+            return;
+        }
+
+        _db.SetSetting("memory_model_id", name.Trim());
+        LoadMemoryModelCombo();
+    }
+
+    /// <summary>把副脑下拉选到指定模型（不存在就补一项）。</summary>
+    private void SelectMemoryModel(string modelId)
+    {
+        if (MemoryModelCombo is null)
+        {
+            return;
+        }
+
+        var items = MemoryModelCombo.ItemsSource?.Cast<string>()
+            .Where(x => x != AddModelItem)
+            .ToList() ?? new List<string>();
+
+        if (!items.Any(x => x.Equals(modelId, StringComparison.OrdinalIgnoreCase)))
+        {
+            items.Insert(0, modelId);
+        }
+
+        items.Add(AddModelItem);
+
+        _loadingMemoryModel = true;
+        MemoryModelCombo.ItemsSource = items;
+        MemoryModelCombo.SelectedItem = items.FirstOrDefault(x => x.Equals(modelId, StringComparison.OrdinalIgnoreCase));
+        _loadingMemoryModel = false;
+    }
+    // ── 副脑的供应商预设 ─────────────────────────────
+
+    private List<ProviderPreset> _memoryPresets = new();
+
+    /// <summary>读副脑预设。和主对话那套同结构，只是存另一个键。</summary>
+    private void LoadMemoryPresets()
+    {
+        var json = _db.GetSecret("memory_provider_presets");
+        try
+        {
+            _memoryPresets = string.IsNullOrWhiteSpace(json)
+                ? new List<ProviderPreset>()
+                : JsonSerializer.Deserialize<List<ProviderPreset>>(json) ?? new List<ProviderPreset>();
+        }
+        catch (JsonException)
+        {
+            _memoryPresets = new List<ProviderPreset>();
+        }
+
+        RenderMemoryPresets();
+    }
+
+    private void SaveMemoryPresets()
+    {
+        _db.SetSecret("memory_provider_presets", JsonSerializer.Serialize(_memoryPresets));
+    }
+
+    private void RenderMemoryPresets()
+    {
+        if (MemoryPresetChips is null)
+        {
+            return;
+        }
+
+        MemoryPresetChips.Children.Clear();
+
+        foreach (var preset in _memoryPresets)
+        {
+            var chip = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 6, 6) };
+
+            var apply = new Button
+            {
+                Content = preset.Name,
+                Style = (Style)FindResource("GhostButton"),
+                Tag = preset
+            };
+            apply.Click += (_, _) => ApplyMemoryPreset(preset);
+
+            var remove = new Button
+            {
+                Content = "✕",
+                Style = (Style)FindResource("GhostButton"),
+                Padding = new Thickness(6, 2, 6, 2),
+                FontSize = 11,
+                Margin = new Thickness(2, 0, 0, 0),
+                Tag = preset
+            };
+            remove.Click += (_, _) => DeleteMemoryPreset(preset);
+
+            chip.Children.Add(apply);
+            chip.Children.Add(remove);
+            MemoryPresetChips.Children.Add(chip);
+        }
+
+        if (SaveMemoryPresetButton is not null)
+        {
+            SaveMemoryPresetButton.IsEnabled = _memoryPresets.Count < MaxPresets;
+        }
+    }
+
+    /// <summary>把现在填的副脑三件套（模型 / 端点 / Key）存成一个预设。</summary>
+    private void SaveMemoryPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memoryPresets.Count >= MaxPresets)
+        {
+            MessageBox.Show(Loc.Instance.T("PresetFull"), Loc.Instance.T("MemoryPresetTitle"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var model = MemoryModelCombo?.SelectedItem as string ?? "";
+        if (model.Length == 0)
+        {
+            MessageBox.Show(Loc.Instance.T("PresetNeedModel"), Loc.Instance.T("MemoryPresetTitle"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var endpoint = (MemoryEndpointBox.Text ?? "").Trim();
+        var name = endpoint.Length > 0
+            ? $"{model} @ {new Uri(endpoint, UriKind.RelativeOrAbsolute).Host}"
+            : model;
+
+        _memoryPresets.Add(new ProviderPreset(
+            Guid.NewGuid().ToString("N"),
+            name,
+            name,
+            endpoint,
+            model,
+            MemoryKeyBox.Password ?? ""));
+
+        SaveMemoryPresets();
+        RenderMemoryPresets();
+    }
+
+    private void ApplyMemoryPreset(ProviderPreset preset)
+    {
+        SelectMemoryModel(preset.ModelId);
+        MemoryEndpointBox.Text = preset.Endpoint;
+        MemoryKeyBox.Password = preset.ApiKey;
+
+        _db.SetSetting("memory_model_id", preset.ModelId);
+        _db.SetSetting("memory_model_endpoint", preset.Endpoint);
+        _db.SetSecret("memory_model_key", preset.ApiKey);
+    }
+
+    private void DeleteMemoryPreset(ProviderPreset preset)
+    {
+        _memoryPresets.RemoveAll(p => p.Id == preset.Id);
+        SaveMemoryPresets();
+        RenderMemoryPresets();
+    }
+    /// <summary>
+    /// 推理档位的一个选项。
+    /// 深色下拉的范本直接拿 SelectionBoxItem 显示，所以 ToString 要吐人话。
+    /// </summary>
+    private sealed class LevelOption
+    {
+        public LevelOption(string key, string text)
+        {
+            Key = key;
+            Text = text;
+        }
+
+        public string Key { get; }
+
+        public string Text { get; }
+
+        public override string ToString() => Text;
+    }
+    /// <summary>记忆整理的推理档位：五个选项，第一个是跟随主对话。</summary>
+    private void LoadMemoryReasoning()
+    {
+        if (MemoryReasoningBox is null)
+        {
+            return;
+        }
+
+        var items = new List<LevelOption>
+        {
+            new(ReasoningLevels.Off, Loc.Instance.T("ReasoningOff")),
+            new(ReasoningLevels.Low, Loc.Instance.T("ReasoningLow")),
+            new(ReasoningLevels.Medium, Loc.Instance.T("ReasoningMedium")),
+            new(ReasoningLevels.High, Loc.Instance.T("ReasoningHigh"))
+        };
+
+        _loadingMemoryReasoning = true;
+        MemoryReasoningBox.ItemsSource = items;
+        MemoryReasoningBox.DisplayMemberPath = "Text";
+        MemoryReasoningBox.SelectedValuePath = "Key";
+
+        var saved = ReasoningLevels.Normalize(_db.GetSetting("memory_reasoning_level"));
+        MemoryReasoningBox.SelectedValue = saved;
+        _loadingMemoryReasoning = false;
+    }
+
+    private void MemoryReasoning_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingMemoryReasoning || MemoryReasoningBox?.SelectedItem is not LevelOption picked)
+        {
+            return;
+        }
+
+        _db.SetSetting("memory_reasoning_level", picked.Key);
+    }
+    
+
+    /// <summary>额外请求参数：离开输入框就存。</summary>
+    private void ExtraParams_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (ExtraParamsBox is null)
+        {
+            return;
+        }
+
+        _settings.ExtraParams = ExtraParamsBox.Text.Trim();
+        _db.SetSetting("extra_params", _settings.ExtraParams);
+    }
+
     /// <summary>主题切换：存设置 + 即时换字典。</summary>
     private void Theme_Checked(object sender, RoutedEventArgs e)
     {
@@ -3637,19 +4583,19 @@ public partial class MainWindow : Window
         {
             _settings.Model = "deepseek";
             EndpointBox.Text = "https://api.deepseek.com";
-            ModelIdBox.Text = "deepseek-flash";
+            SetModelIdDisplay("deepseek-flash");
         }
         else if (ReferenceEquals(sender, ProviderOpenAi))
         {
             _settings.Model = "openai";
             EndpointBox.Text = "https://api.openai.com/v1";
-            ModelIdBox.Text = "gpt-4o-mini";
+            SetModelIdDisplay("gpt-4o-mini");
         }
         else if (ReferenceEquals(sender, ProviderOpenRouter))
         {
             _settings.Model = "openrouter";
             EndpointBox.Text = "https://openrouter.ai/api/v1";
-            ModelIdBox.Text = "openai/gpt-4o-mini";
+            SetModelIdDisplay("openai/gpt-4o-mini");
         }
         else
         {
@@ -3657,7 +4603,7 @@ public partial class MainWindow : Window
         }
 
         _settings.Endpoint = EndpointBox.Text.Trim();
-        _settings.ModelId = ModelIdBox.Text.Trim();
+        
         ShowModelChips(Array.Empty<string>());
         ResetConnState();
     }
@@ -3710,7 +4656,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void LoadCachedModels()
     {
-        if (ModelChips is null)
+        if (ModelCombo is null)
         {
             return;
         }
@@ -3732,42 +4678,124 @@ public partial class MainWindow : Window
             ShowModelChips(models);
         }
     }
+    
+    /// <summary>
+    /// 把模型清单填进下拉。当前模型如果不在清单里（预设套用的、或还没抓过），
+    /// 补一项进去，这样下拉里总有东西被选中。
+    /// </summary>
     private void ShowModelChips(IReadOnlyList<string> models)
     {
-        ModelChips.Children.Clear();
-
-        foreach (var model in models)
+        if (ModelCombo is null)
         {
-            var chip = new RadioButton
-            {
-                Content = model,
-                GroupName = "modelChip",
-                Style = (Style)FindResource("Pill"),
-                Margin = new Thickness(0, 0, 6, 6),
-                Tag = model
-            };
-
-            chip.Checked += (_, _) =>
-            {
-                ModelIdBox.Text = model;
-                _settings.ModelId = model;
-                _db.SetSetting("model_id", model);
-                ResetConnState();
-            };
-
-            var current = ModelIdBox?.Text?.Trim() ?? "";
-            if (model.Equals(current, StringComparison.OrdinalIgnoreCase))
-            {
-                chip.IsChecked = true;
-            }
-
-            ModelChips.Children.Add(chip);
+            return;
         }
 
-        ModelChipsScroll.Visibility = models.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var list = models.ToList();
+        var current = (_settings.ModelId ?? "").Trim();
+        if (current.Length > 0 && !list.Any(x => x.Equals(current, StringComparison.OrdinalIgnoreCase)))
+        {
+            list.Insert(0, current);
+        }
+
+        _loadingModels = true;
+        ModelCombo.ItemsSource = list;
+        ModelCombo.SelectedItem = list.FirstOrDefault(x => x.Equals(current, StringComparison.OrdinalIgnoreCase))
+                                  ?? (list.Count > 0 ? list[0] : null);
+
+        // 「添加模型」永远在最后一项
+        var withAdd = list.ToList();
+        withAdd.Add(AddModelItem);
+        ModelCombo.ItemsSource = withAdd;
+        _loadingModels = false;
     }
 
+    /// <summary>下拉最后一项的显示文字。用它来判断“用户点了添加模型”。</summary>
+    private static string AddModelItem => "＋ " + Loc.Instance.T("AddModel");
 
+    /// <summary>用户点了「添加模型」：手动填一个名字。</summary>
+    private void PromptAddModel()
+    {
+        // 先把选中项退回去，否则下拉会停在「添加模型」上
+        SetModelIdDisplay(_settings.ModelId);
+
+        if (!ShowInputDialog(
+                Loc.Instance.T("AddModel"),
+                Loc.Instance.T("AddModelHint"),
+                "",
+                Loc.Instance.T("Save"),
+                out var name) || name.Trim().Length == 0)
+        {
+            return;
+        }
+
+        name = name.Trim();
+        _settings.ModelId = name;
+        _db.SetSetting("model_id", name);
+
+        // 把它插进清单（去重），然后选中
+        var items = ModelCombo.ItemsSource?.Cast<string>()
+            .Where(x => x != AddModelItem)
+            .ToList() ?? new List<string>();
+
+        if (!items.Any(x => x.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            items.Add(name);
+        }
+
+        ShowModelChips(items);
+        ResetConnState();
+    }
+    /// <summary>下拉选了模型：存起来，并当成“连接设置变了”。</summary>
+    private void ModelCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingModels || ModelCombo?.SelectedItem is not string model)
+        {
+            return;
+        }
+
+        if (model == AddModelItem)
+        {
+            // 在下拉自己的 SelectionChanged 裡直接开模态窗会打架，
+            // 排到消息队列后面再弹
+            Dispatcher.BeginInvoke(new Action(PromptAddModel), System.Windows.Threading.DispatcherPriority.Background);
+            return;
+        }
+
+        SetModelIdDisplay(model);
+        _db.SetSetting("model_id", model);
+        ResetConnState();
+    }
+
+    /// <summary>把当前模型同步到下拉里（预设套用、切模型都走这里）。</summary>
+    private void SetModelIdDisplay(string? modelId)
+    {
+        _settings.ModelId = modelId ?? "";
+
+        if (ModelCombo is null)
+        {
+            return;
+        }
+
+        var name = modelId ?? "";
+        var items = ModelCombo.ItemsSource?.Cast<string>()
+            .Where(x => x != AddModelItem)
+            .ToList() ?? new List<string>();
+
+        if (name.Length > 0 && !items.Any(x => x.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            items.Insert(0, name);
+
+            _loadingModels = true;
+            ModelCombo.ItemsSource = items;
+            ModelCombo.SelectedItem = items[0];
+            _loadingModels = false;
+            return;
+        }
+
+        _loadingModels = true;
+        ModelCombo.SelectedItem = items.FirstOrDefault(x => x.Equals(name, StringComparison.OrdinalIgnoreCase));
+        _loadingModels = false;
+    }
     // ── 启动 ─────────────────────────────────────────────
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -3922,7 +4950,10 @@ public partial class MainWindow : Window
         AutoMemoryCheck.IsChecked = _db.GetSetting("memory_auto") == "1";
         AutoMemoryIntervalBox.Text = ParseInt(_db.GetSetting("memory_interval"), 10).ToString();
         MemoryModelCheck.IsChecked = _db.GetSetting("memory_model_enabled") == "1";
-        MemoryModelBox.Text = _db.GetSetting("memory_model_id") ?? "";
+        LoadMemoryModelCombo();
+        LoadMemoryReasoning();
+        LoadMemoryPresets();
+        UpdateMemoryDualVisibility();
         _loadingMemory = false;
     }
 
@@ -3946,18 +4977,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new Dialogs.InputDialog(
-            Loc.Instance.Pick("新增记忆", "新增記憶"),
-            Loc.Instance.Pick("内容", "內容"),
-            "",
-            Loc.Instance.Pick("保存", "儲存")) { Owner = this };
-
-        if (dialog.ShowDialog() != true || dialog.Value.Trim().Length == 0)
+        if (!ShowInputDialog(
+                Loc.Instance.Pick("新增记忆", "新增記憶"),
+                Loc.Instance.Pick("内容", "內容"),
+                "",
+                Loc.Instance.Pick("保存", "儲存"),
+                out var newMemory) || newMemory.Trim().Length == 0)
         {
             return;
         }
 
-        _db.SaveMemory(new MemoryItem("", _card.Id, null, dialog.Value.Trim(), false, true, "", 0, 0));
+        _db.SaveMemory(new MemoryItem("", _card.Id, null, newMemory.Trim(), false, true, "", 0, 0));
         LoadMemories();
     }
 
@@ -3968,18 +4998,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new Dialogs.InputDialog(
-            Loc.Instance.Pick("编辑记忆", "編輯記憶"),
-            Loc.Instance.Pick("内容", "內容"),
-            row.Item.Content,
-            Loc.Instance.Pick("保存", "儲存")) { Owner = this };
-
-        if (dialog.ShowDialog() != true || dialog.Value.Trim().Length == 0)
+        if (!ShowInputDialog(
+                Loc.Instance.Pick("编辑记忆", "編輯記憶"),
+                Loc.Instance.Pick("内容", "內容"),
+                row.Item.Content,
+                Loc.Instance.Pick("保存", "儲存"),
+                out var editedMemory) || editedMemory.Trim().Length == 0)
         {
             return;
         }
 
-        _db.SaveMemory(row.Item with { Content = dialog.Value.Trim() });
+        _db.SaveMemory(row.Item with { Content = editedMemory.Trim() });
         LoadMemories();
     }
 
@@ -4236,6 +5265,19 @@ public partial class MainWindow : Window
     }
 
     /// <summary>双脑开关或模型名改了，存起来。</summary>
+    /// <summary>双脑开关：没开就整段藏起来，只留开关本身。</summary>
+    private void UpdateMemoryDualVisibility()
+    {
+        if (MemoryDualPanel is null || MemoryModelCheck is null)
+        {
+            return;
+        }
+
+        MemoryDualPanel.Visibility = MemoryModelCheck.IsChecked == true
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
     private void MemoryModel_Changed(object sender, RoutedEventArgs e)
     {
         if (_loadingMemory)
@@ -4257,14 +5299,22 @@ public partial class MainWindow : Window
                 _loadingMemory = true;
                 MemoryModelCheck.IsChecked = false;
                 _loadingMemory = false;
+
+                // 用户选了「否」：把刚露出来的设置再收回去
+                UpdateMemoryDualVisibility();
                 return;
             }
         }
 
         _db.SetSetting("memory_model_enabled", MemoryModelCheck.IsChecked == true ? "1" : "0");
-        _db.SetSetting("memory_model_id", (MemoryModelBox.Text ?? "").Trim());
+        if (MemoryModelCombo?.SelectedItem is string pickedModel && pickedModel != AddModelItem)
+        {
+            _db.SetSetting("memory_model_id", pickedModel);
+        }
         _db.SetSetting("memory_model_endpoint", (MemoryEndpointBox.Text ?? "").Trim());
         _db.SetSecret("memory_model_key", MemoryKeyBox.Password ?? "");
+
+        UpdateMemoryDualVisibility();
     }
 
 
@@ -4272,6 +5322,31 @@ public partial class MainWindow : Window
     // 引擎解耦：设定里三选一（系统语音 / HTTP 端点 / 本地命令行），
     // 下面这些方法只跟 TtsService 打交道，不关心背后是谁。
 
+    /// <summary>
+    /// 弹出文字输入框，同时把主窗口压暗。
+    /// 对话框是独立窗口，主窗口自己盖不到它，所以遮罩得在这里加。
+    /// </summary>
+    private bool ShowInputDialog(string title, string label, string initial, string? confirmText, out string value)
+    {
+        value = "";
+
+        DialogScrim.Visibility = Visibility.Visible;
+        try
+        {
+            var dialog = new Dialogs.InputDialog(title, label, initial, confirmText!) { Owner = this };
+            if (dialog.ShowDialog() != true)
+            {
+                return false;
+            }
+
+            value = dialog.Value;
+            return true;
+        }
+        finally
+        {
+            DialogScrim.Visibility = Visibility.Collapsed;
+        }
+    }
     /// <summary>把存起来的朗读设定套到界面上。</summary>
     private void LoadTtsSettings()
     {
@@ -4470,7 +5545,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool _loadingTts;
+    private bool _loadingTts;
+    private bool _loadingMemoryReasoning;
+    private bool _loadingModels;
 
     /// <summary>三块参数只显示当前引擎那一块。</summary>
     private void ApplyTtsEngineVisibility()

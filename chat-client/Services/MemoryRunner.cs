@@ -22,6 +22,9 @@ public sealed class MemoryRunner
     /// <summary>自动整理攒够这么多条就触发一次。</summary>
     public const int DefaultInterval = 10;
 
+    /// <summary>记忆整理的推理档位取这个值时，跟随主对话。</summary>
+    public const string MemoryFollowsMain = "follow";
+
     public bool DualBrainEnabled => _db.GetSetting("memory_model_enabled") == "1";
 
     public bool AutoEnabled => _db.GetSetting("memory_auto") == "1";
@@ -31,8 +34,14 @@ public sealed class MemoryRunner
         : DefaultInterval;
 
     /// <summary>主对话的模型。</summary>
+    /// <summary>
+    /// 主对话用的模型。推理档位沿用主对话的设置——
+    /// 用户在输入框下面选了什么，整理就用什么。
+    /// </summary>
     public static MemoryModel MainModel(GenSettings settings) =>
-        new(settings.Endpoint, settings.ApiKey, settings.ModelId);
+        new(settings.Endpoint, settings.ApiKey, settings.ModelId,
+            ReasoningLevels.ToEffort(settings.ReasoningLevel),
+            settings.ExtraParams);
 
     /// <summary>
     /// 抽取用哪个模型：勾了双脑就用单独配置的，端点与 Key 留空则沿用主对话。
@@ -54,10 +63,20 @@ public sealed class MemoryRunner
         var endpoint = (_db.GetSetting("memory_model_endpoint") ?? "").Trim();
         var key = _db.GetSecret("memory_model_key");
 
+        // 副脑可以单独指定推理档位；留空或选「跟随主对话」就沿用主对话的
+        var raw = (_db.GetSetting("memory_reasoning_level") ?? "").Trim();
+        var followsMain = raw.Length == 0 || raw == MemoryFollowsMain;
+
+        var effort = followsMain
+            ? ReasoningLevels.ToEffort(settings.ReasoningLevel)
+            : ReasoningLevels.ToEffort(ReasoningLevels.Normalize(raw));
+
         return new MemoryModel(
             endpoint.Length > 0 ? endpoint : settings.Endpoint,
             key.Length > 0 ? key : settings.ApiKey,
-            model);
+            model,
+            effort,
+            settings.ExtraParams);
     }
 
     /// <summary>

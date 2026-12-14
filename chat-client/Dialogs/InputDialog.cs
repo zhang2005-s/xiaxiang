@@ -17,7 +17,7 @@ public class InputDialog : Window
 
     public string Value => _box.Text.Trim();
 
-    public InputDialog(string title, string label, string initial, string confirmText = null!)
+    public InputDialog(string title, string label, string initial, string? confirmText = null)
     {
         Title = title;
         AutomationProperties.SetName(this, title);
@@ -29,14 +29,15 @@ public class InputDialog : Window
         Background = Brushes.Transparent;
         AllowsTransparency = true;
 
+        // 颜色一律走主题资源，否则浅色界面里会冒出一块黑的
         var card = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x1F, 0x22, 0x29)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2E, 0x32, 0x3C)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(22)
         };
+        card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         card.MouseLeftButtonDown += (_, e) =>
         {
             if (e.ButtonState == MouseButtonState.Pressed)
@@ -58,14 +59,15 @@ public class InputDialog : Window
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var titleBar = new Grid();
-        titleBar.Children.Add(new TextBlock
+        var titleText = new TextBlock
         {
             Text = title,
             FontSize = 15,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xE6, 0xE8, 0xEC)),
             VerticalAlignment = VerticalAlignment.Center
-        });
+        };
+        titleText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        titleBar.Children.Add(titleText);
 
         var close = new Button
         {
@@ -79,13 +81,14 @@ public class InputDialog : Window
         root.Children.Add(titleBar);
 
         var body = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        body.Children.Add(new TextBlock
+        var labelText = new TextBlock
         {
             Text = label,
             FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0xA1, 0xAD)),
             Margin = new Thickness(0, 0, 0, 8)
-        });
+        };
+        labelText.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        body.Children.Add(labelText);
 
         _box = new TextBox { Text = initial, MinHeight = 36 };
         body.Children.Add(_box);
@@ -110,7 +113,7 @@ public class InputDialog : Window
 
         var ok = new Button
         {
-            Content = confirmText ?? Loc.Instance.Pick("确定", "确定"),
+            Content = string.IsNullOrWhiteSpace(confirmText) ? Loc.Instance.Pick("确定", "确定") : confirmText,
             MinWidth = 78,
             IsDefault = true,
             Style = Application.Current.TryFindResource("PrimaryButton") as Style

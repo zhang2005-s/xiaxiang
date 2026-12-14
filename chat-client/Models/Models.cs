@@ -110,6 +110,31 @@ public class CharacterProfile : INotifyPropertyChanged
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
+/// <summary>推論檔位的四個值，以及對應的 reasoning_effort。</summary>
+public static class ReasoningLevels
+{
+    public const string Off = "off";
+    public const string Low = "low";
+    public const string Medium = "medium";
+    public const string High = "high";
+
+    /// <summary>「关」送 minimal——多数厂商认这个表示最省；认不得的会忽略。</summary>
+    public static string ToEffort(string? level) => level switch
+    {
+        Off => "minimal",
+        Low => "low",
+        High => "high",
+        _ => "medium"
+    };
+
+    public static string Normalize(string? level) => level switch
+    {
+        Off => Off,
+        Low => Low,
+        High => High,
+        _ => Medium
+    };
+}
 public class GenSettings : INotifyPropertyChanged
 {
     private string _model = "DeepSeek · Flash";
@@ -124,6 +149,7 @@ public class GenSettings : INotifyPropertyChanged
     private double _frequencyPenalty;
     private double _presencePenalty;
     private string _stopWords = "";
+    private string _reasoningLevel = ReasoningLevels.Medium;
     private string _personaName = "我";
     private string _personaDescription = "";
 
@@ -218,6 +244,20 @@ public class GenSettings : INotifyPropertyChanged
         get => _personaDescription;
         set { _personaDescription = value; OnPropertyChanged(); }
     }
+
+    /// <summary>
+    /// 推論檔位：off / low / medium / high。
+    /// 各家参数名不一样，送出時走 <see cref="ReasoningLevels.ToEffort"/> 映射；
+    /// 认不出的厂商由「额外请求参数」兜底。
+    /// </summary>
+    public string ReasoningLevel
+    {
+        get => _reasoningLevel;
+        set { _reasoningLevel = value; OnPropertyChanged(); }
+    }
+
+    /// <summary>额外请求参数（JSON），原样并进请求体，用来补各家的奇奇怪怪字段。</summary>
+    public string ExtraParams { get; set; } = "";
 
     /// <summary>true = 多句一答（一次回复可以拆成几条消息）。</summary>
 

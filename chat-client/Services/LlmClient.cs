@@ -38,7 +38,9 @@ public record ChatRequest(
     double TopP = 1.0,
     double FrequencyPenalty = 0,
     double PresencePenalty = 0,
-    IReadOnlyList<string>? Stop = null);
+    IReadOnlyList<string>? Stop = null,
+    string? ReasoningEffort = null,
+    string? ExtraParams = null);
 
 public record ConnectionTestResult(bool Ok, string Message, bool Warning = false);
 
@@ -383,6 +385,35 @@ public class LlmClient
         if (request.Stop is { Count: > 0 })
         {
             payload["stop"] = new JsonArray(request.Stop.Select(s => (JsonNode)JsonValue.Create(s)!).ToArray());
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ReasoningEffort))
+        {
+            payload["reasoning_effort"] = request.ReasoningEffort;
+        }
+
+        // 额外参数：最后合并，能盖掉上面任何一项
+        if (!string.IsNullOrWhiteSpace(request.ExtraParams))
+        {
+            try
+            {
+                if (JsonNode.Parse(request.ExtraParams) is JsonObject extra)
+                {
+                    foreach (var pair in extra.ToList())
+                    {
+                        if (pair.Key == "messages" || pair.Key == "model")
+                        {
+                            continue; // 这两项不允许被覆盖
+                        }
+
+                        payload[pair.Key] = pair.Value?.DeepClone();
+                    }
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // 用户填的 JSON 坏了就当没填，不要拖垮整次请求
+            }
         }
 
         if (stream)

@@ -7,7 +7,7 @@ using AiChatClient.Models;
 namespace AiChatClient.Services;
 
 /// <summary>抽记忆要用的模型。双脑就是把它指向另一个（更便宜的）模型。</summary>
-public record MemoryModel(string Endpoint, string ApiKey, string ModelId)
+public record MemoryModel(string Endpoint, string ApiKey, string ModelId, string? ReasoningEffort = null, string? ExtraParams = null)
 {
     public bool IsUsable => !string.IsNullOrWhiteSpace(Endpoint) && !string.IsNullOrWhiteSpace(ModelId);
 }
@@ -273,7 +273,9 @@ public static class MemoryComposer
                 },
                 Temperature: ExtractTemperature,
                 MaxTokens: ExtractMaxTokens,
-                Stream: false);
+                Stream: false,
+                ReasoningEffort: model.ReasoningEffort,
+                ExtraParams: model.ExtraParams);
 
             try
             {
