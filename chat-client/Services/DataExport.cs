@@ -64,7 +64,7 @@ public static class DataExport
     /// </summary>
     public static void BackupTo(Db db, string zipPath)
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), "AiChatClient-backup-" + Guid.NewGuid().ToString("N"));
+        var tempDir = Path.Combine(Path.GetTempPath(), "Xiaxiang-backup-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
 
         try
@@ -137,7 +137,7 @@ public static class DataExport
         BackupTo(db, safety);
 
         // 2. 解压到暂存
-        var tempDir = Path.Combine(Path.GetTempPath(), "AiChatClient-restore-" + Guid.NewGuid().ToString("N"));
+        var tempDir = Path.Combine(Path.GetTempPath(), "Xiaxiang-restore-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
 
         try

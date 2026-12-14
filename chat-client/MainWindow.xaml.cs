@@ -1662,7 +1662,7 @@ public partial class MainWindow : Window
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = Loc.Instance.T("BackupButton"),
-            FileName = $"chat-backup-{DateTime.Now:yyyyMMdd-HHmm}.zip",
+            FileName = $"xiaxiang-backup-{DateTime.Now:yyyyMMdd-HHmm}.zip",
             Filter = "Zip (*.zip)|*.zip"
         };
 
@@ -4617,7 +4617,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        TtsFetchHint.Text = Loc.Instance.T("MemoryComposing");
+        TtsFetchHint.Text = Loc.Instance.T("TtsFetching");
 
         try
         {

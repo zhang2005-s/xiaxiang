@@ -57,6 +57,7 @@ public sealed partial class Loc
         ["TtsHttpVoice"] = "Voice name",
         ["TtsCliCommand"] = "Command template",
         ["TtsCliHint"] = "Placeholders: {text} text file, {out} audio file to write, {rate} speed (e.g. +30%), {pitch} pitch (e.g. -20Hz). Example: edge-tts --file {text} --write-media {out} --rate={rate} --pitch={pitch}",
+        ["TtsFetching"] = "Fetching the voice list — this takes about ten seconds.",
         ["TtsFetchVoices"] = "Fetch voice list",
                 ["TtsPreview"] = "Preview",
         ["UsageSpeed"] = "{0:0.0} tok/s",

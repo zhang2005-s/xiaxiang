@@ -67,6 +67,7 @@ public sealed partial class Loc : INotifyPropertyChanged
         ["TtsHttpVoice"] = ("音色名", "音色名"),
         ["TtsCliCommand"] = ("命令模板", "命令範本"),
         ["TtsCliHint"] = ("占位符：{text} 文字档路径、{out} 要写出的音档、{rate} 语速（如 +30%）、{pitch} 音调（如 -20Hz）。\n例（edge-tts）：edge-tts --voice zh-CN-XiaoxiaoNeural --file {text} --write-media {out} --rate={rate} --pitch={pitch}", "佔位符：{text} 文字檔路徑、{out} 要寫出的音檔、{rate} 語速（如 +30%）、{pitch} 音調（如 -20Hz）。\n例（edge-tts）：edge-tts --voice zh-CN-XiaoxiaoNeural --file {text} --write-media {out} --rate={rate} --pitch={pitch}"),
+        ["TtsFetching"] = ("正在取得音色清单，大约十几秒…", "正在取得音色清單，大約十幾秒…"),
         ["TtsFetchVoices"] = ("取得音色清单", "取得音色清單"),
         ["TtsPreview"] = ("试听", "試聽"),
         ["UsageSpeed"] = ("{0:0.0} tok/s", "{0:0.0} tok/s"),
