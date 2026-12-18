@@ -2,9 +2,16 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- 深色主题：原来的配色，作为默认 -->
-    <SolidColorBrush x:Key="BgBrush" Color="#FF16181D"/>
+    <!-- 聊天区底色（取自用户给的色样） -->
+    <SolidColorBrush x:Key="BgBrush" Color="#FF1B1B1C"/>
+    <!-- 消息区底色：比四周亮一些，让对话区成为视觉重点 -->
+    <SolidColorBrush x:Key="ChatBgBrush" Color="#FF151517"/>
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FF1F2229"/>
-    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FF262A33"/>
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FF1B1B1C"/>
+    <!-- 侧栏、设置、角色设定、世界书：比聊天区更深一层 -->
+    <SolidColorBrush x:Key="PanelBrush" Color="#FF1C1C1E"/>
+    <!-- 聊天输入框：比周围亮一档，把可输入的地方凸显出来 -->
+    <SolidColorBrush x:Key="ChatInputBrush" Color="#FF43454A"/>
     <SolidColorBrush x:Key="BorderBrush" Color="#FF2E323C"/>
     <SolidColorBrush x:Key="TextBrush" Color="#FFE6E8EC"/>
     <SolidColorBrush x:Key="MutedBrush" Color="#FF9AA1AD"/>
@@ -22,6 +29,6 @@
     <SolidColorBrush x:Key="AvatarBrush" Color="#FFE6E8EC"/>
     <SolidColorBrush x:Key="AvatarInkBrush" Color="#FF16181D"/>
     <!-- 标题列：比背景略亮一点，用来和内容区分 -->
-    <SolidColorBrush x:Key="TitleBarBrush" Color="#FF1F2229"/>
+    <SolidColorBrush x:Key="TitleBarBrush" Color="#FF121213"/>
 
 </ResourceDictionary>

@@ -287,6 +287,7 @@
         </Style>
 
         <ContextMenu x:Key="MessageMenu">
+            <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[EditMessage]}" Click="EditMessage_Click"/>
             <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Copy]}" Click="CopyMessage_Click"/>
             <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[Regenerate]}" Click="RegenerateMessage_Click"/>
             <MenuItem Header="{Binding Source={x:Static loc:Loc.Instance}, Path=[BranchFromHere]}" Click="BranchMessage_Click"/>
@@ -350,7 +351,7 @@
 
         <!-- ── 角色栏 ── -->
         <Border x:Name="Sidebar" Grid.Row="1" Grid.RowSpan="3" Grid.Column="0"
-                Background="{DynamicResource SurfaceBrush}"
+                Background="{DynamicResource PanelBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
             <Grid>
                 <Grid.RowDefinitions>
@@ -382,6 +383,7 @@
                              SelectionChanged="PersonaList_SelectionChanged">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                 <Setter Property="Padding" Value="0"/>
                                 <Setter Property="Margin" Value="0,1"/>
                                 <Setter Property="Template">
@@ -396,9 +398,11 @@
                                                             Value="{DynamicResource SurfaceAltBrush}"/>
                                                 </Trigger>
                                                 <Trigger Property="IsSelected" Value="True">
-                                                    <Setter TargetName="Row" Property="Background"
-                                                            Value="{DynamicResource SurfaceAltBrush}"/>
-                                                </Trigger>
+                                                        <Setter TargetName="Row" Property="Background"
+                                                                Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource TextOnAccentBrush}"/>
+                                                    </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Setter.Value>
@@ -453,6 +457,7 @@
                          MouseRightButtonUp="CharacterList_MouseRightButtonUp">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                             <Setter Property="Padding" Value="0"/>
                             <Setter Property="Margin" Value="0,1"/>
                             <Setter Property="Template">
@@ -468,9 +473,11 @@
                                                         Value="{DynamicResource SurfaceAltBrush}"/>
                                             </Trigger>
                                             <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="Row" Property="Background"
-                                                        Value="{DynamicResource SurfaceAltBrush}"/>
-                                            </Trigger>
+                                                        <Setter TargetName="Row" Property="Background"
+                                                                Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource TextOnAccentBrush}"/>
+                                                    </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Setter.Value>
@@ -509,7 +516,7 @@
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource AccentBrush}"
                                                Visibility="{Binding Pinned, Converter={StaticResource BoolToVis}}"/>
-                                    <TextBlock Text="{Binding TimeLabel}" FontSize="10"
+                                    <TextBlock x:Name="TimeText" Text="{Binding TimeLabel}" FontSize="10"
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource MutedBrush}"/>
                                 </StackPanel>
@@ -523,6 +530,15 @@
                                     <Setter TargetName="NameText" Property="FontSize" Value="13"/>
                                     <Setter TargetName="NameText" Property="Foreground"
                                             Value="{DynamicResource MutedBrush}"/>
+                                </DataTrigger>
+
+                                <!-- 选中时整行是橙底，灰字看不清，改用深色字 -->
+                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                             Value="True">
+                                    <Setter TargetName="NameText" Property="Foreground"
+                                            Value="{DynamicResource TextOnAccentBrush}"/>
+                                    <Setter TargetName="TimeText" Property="Foreground"
+                                            Value="{DynamicResource TextOnAccentBrush}"/>
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -576,18 +592,22 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Content="—" Style="{StaticResource GhostButton}" Click="Minimize_Click"
-                            Width="46" Padding="0" FontSize="13"/>
-                    <Button Content="▢" Style="{StaticResource GhostButton}" Click="Maximize_Click"
-                            Width="46" Padding="0" FontSize="12"/>
-                    <Button Content="✕" Style="{StaticResource GhostButton}" Click="Close_Click"
-                            Width="46" Padding="0" FontSize="12"/>
+                    <!-- 用 Segoe UI Symbol 的几何字符：❐ 就是常见的「最大化」双框 -->
+                    <Button x:Name="MinimizeButton" Content="&#x2014;" Style="{StaticResource GhostButton}"
+                            Click="Minimize_Click"
+                            Width="46" Padding="0" FontFamily="Segoe UI Symbol" FontSize="12"/>
+                    <Button x:Name="MaximizeButton" Content="&#x2750;" Style="{StaticResource GhostButton}"
+                            Click="Maximize_Click"
+                            Width="46" Padding="0" FontFamily="Segoe UI Symbol" FontSize="12"/>
+                    <Button x:Name="CloseButton" Content="&#x2715;" Style="{StaticResource GhostButton}"
+                            Click="Close_Click"
+                            Width="46" Padding="0" FontFamily="Segoe UI Symbol" FontSize="12"/>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- ── 顶列 ── -->
-        <Border Grid.Row="1" Grid.Column="2" Background="{DynamicResource SurfaceBrush}"
+        <Border Grid.Row="1" Grid.Column="2" Background="{DynamicResource BgBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="18,10">
                 <Grid.ColumnDefinitions>
@@ -624,7 +644,7 @@
              换成 ListBox 才虚拟化：只创建看得见的那几条，
              几千条消息时不会一次性生成几千个控件。
              气泡高度不固定，所以滚动按像素（ScrollUnit=Pixel）。 ── -->
-        <Grid Grid.Row="2" Grid.Column="2" Background="{DynamicResource BgBrush}">
+        <Grid Grid.Row="2" Grid.Column="2" Background="{DynamicResource ChatBgBrush}">
             <ListBox x:Name="MessageList"
                      Background="Transparent" BorderThickness="0" Padding="20,14"
                      HorizontalContentAlignment="Stretch"
@@ -639,6 +659,7 @@
                      MouseRightButtonUp="MessageList_MouseRightButtonUp">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
+                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         <Setter Property="Padding" Value="0"/>
                         <Setter Property="Margin" Value="0"/>
                         <Setter Property="Focusable" Value="False"/>
@@ -662,7 +683,8 @@
         </Grid>
 
         <!-- ── 输入列 ── -->
-        <Border Grid.Row="3" Grid.Column="2" Background="{DynamicResource SurfaceBrush}"
+        <!-- 输入列跟聊天区同色；靠输入框自己的底色显出层次 -->
+        <Border Grid.Row="3" Grid.Column="2" Background="{DynamicResource BgBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <StackPanel>
                 
@@ -729,7 +751,8 @@
             <!-- 上下文明细：点状态行弹出来 -->
             <Popup x:Name="ContextPopup" PlacementTarget="{Binding ElementName=UsageButton}"
                    Placement="Top" StaysOpen="False" AllowsTransparency="True"
-                   HorizontalOffset="0" VerticalOffset="8">
+                   Closed="ContextPopup_Closed"
+                   HorizontalOffset="0" VerticalOffset="-8">
                 <Border Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="14" MinWidth="300" MaxWidth="360">
@@ -739,7 +762,8 @@
             <!-- 模型 / 推理等级 的弹出选单 -->
             <Popup x:Name="ComposerPopup" PlacementTarget="{Binding ElementName=ComposerModelButton}"
                    Placement="Top" StaysOpen="False" AllowsTransparency="True"
-                   HorizontalOffset="0" VerticalOffset="6">
+                   Closed="ComposerPopup_Closed"
+                   HorizontalOffset="0" VerticalOffset="-8">
                 <Border Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                         CornerRadius="10" Padding="6" MinWidth="240">
@@ -764,7 +788,7 @@
 
             <Border HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     Margin="36" MaxWidth="860" MaxHeight="600"
-                    Background="{DynamicResource SurfaceBrush}"
+                    Background="{DynamicResource PanelBrush}"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -902,7 +926,9 @@
                         <Slider x:Name="TtsRateSlider" Minimum="0.5" Maximum="2.0" Width="180"
                                 TickFrequency="0.1" IsSnapToTickEnabled="True"
                                 VerticalAlignment="Center" ValueChanged="TtsRate_Changed"/>
-                        <TextBox x:Name="TtsRateBox" Width="52" Margin="10,0,0,0" TextAlignment="Center"
+                        <TextBox x:Name="TtsRateBox" Width="64" Height="40" Margin="10,0,0,0"
+                                 Padding="0" TextAlignment="Center" VerticalContentAlignment="Center"
+                                 Foreground="{DynamicResource TextBrush}"
                                  VerticalAlignment="Center" LostFocus="TtsRateBox_LostFocus"/>
                     </StackPanel>
                     
@@ -1280,7 +1306,7 @@
                       Cursor="SizeWE"/>
 
         <Border x:Name="CharacterPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="4"
-                Background="{DynamicResource SurfaceBrush}"
+                Background="{DynamicResource PanelBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
             <Grid>
                 <Grid.RowDefinitions>
@@ -1363,6 +1389,7 @@
                                      MouseDoubleClick="PageChatList_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                         <Setter Property="Padding" Value="0"/>
                                         <Setter Property="Template">
                                             <Setter.Value>
@@ -1377,9 +1404,11 @@
                                                                     Value="{DynamicResource SurfaceAltBrush}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsSelected" Value="True">
-                                                            <Setter TargetName="Row" Property="Background"
-                                                                    Value="{DynamicResource SurfaceAltBrush}"/>
-                                                        </Trigger>
+                                                        <Setter TargetName="Row" Property="Background"
+                                                                Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource TextOnAccentBrush}"/>
+                                                    </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
                                             </Setter.Value>
@@ -1393,12 +1422,22 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{Binding Display}" FontSize="12"
+                                            <TextBlock x:Name="PageChatName" Grid.Column="0" Text="{Binding Display}" FontSize="12"
                                                        TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding TimeLabel}" FontSize="10"
+                                            <TextBlock x:Name="PageChatTime" Grid.Column="1" Text="{Binding TimeLabel}" FontSize="10"
                                                        VerticalAlignment="Center" Margin="8,0,0,0"
                                                        Foreground="{DynamicResource MutedBrush}"/>
                                         </Grid>
+
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                                         Value="True">
+                                                <Setter TargetName="PageChatName" Property="Foreground"
+                                                        Value="{DynamicResource TextOnAccentBrush}"/>
+                                                <Setter TargetName="PageChatTime" Property="Foreground"
+                                                        Value="{DynamicResource TextOnAccentBrush}"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
@@ -1483,6 +1522,7 @@
                                      MaxHeight="300" MouseDoubleClick="MemoryList_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                         <Setter Property="Padding" Value="0"/>
                                         <Setter Property="Margin" Value="0,2"/>
                                         <Setter Property="Template">
@@ -1499,9 +1539,11 @@
                                                                     Value="{DynamicResource SurfaceAltBrush}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsSelected" Value="True">
-                                                            <Setter TargetName="Row" Property="Background"
-                                                                    Value="{DynamicResource SurfaceAltBrush}"/>
-                                                        </Trigger>
+                                                        <Setter TargetName="Row" Property="Background"
+                                                                Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource TextOnAccentBrush}"/>
+                                                    </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
                                             </Setter.Value>
@@ -1640,7 +1682,7 @@
 
             <Border HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     Margin="36" MaxWidth="880" MaxHeight="620"
-                    Background="{DynamicResource SurfaceBrush}"
+                    Background="{DynamicResource PanelBrush}"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -1678,6 +1720,7 @@
                                      SelectionChanged="WbBookList_SelectionChanged">
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                             <Setter Property="Padding" Value="0"/>
                                             <Setter Property="Margin" Value="0,1"/>
                                             <Setter Property="Template">
@@ -1693,9 +1736,11 @@
                                                                         Value="{DynamicResource SurfaceAltBrush}"/>
                                                             </Trigger>
                                                             <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="Row" Property="Background"
-                                                                        Value="{DynamicResource SurfaceAltBrush}"/>
-                                                            </Trigger>
+                                                        <Setter TargetName="Row" Property="Background"
+                                                                Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource TextOnAccentBrush}"/>
+                                                    </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
                                                 </Setter.Value>
@@ -1747,6 +1792,7 @@
                                      SelectionChanged="WbEntryList_SelectionChanged">
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                             <Setter Property="Padding" Value="0"/>
                                             <Setter Property="Margin" Value="0,1"/>
                                             <Setter Property="Template">
@@ -1762,9 +1808,11 @@
                                                                         Value="{DynamicResource SurfaceAltBrush}"/>
                                                             </Trigger>
                                                             <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="Row" Property="Background"
-                                                                        Value="{DynamicResource SurfaceAltBrush}"/>
-                                                            </Trigger>
+                                                        <Setter TargetName="Row" Property="Background"
+                                                                Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource TextOnAccentBrush}"/>
+                                                    </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
                                                 </Setter.Value>
@@ -1860,6 +1908,7 @@
                              DisplayMemberPath="Name" Padding="4">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                                 <Setter Property="Padding" Value="0"/>
                                 <Setter Property="Margin" Value="0,1"/>
                                 <Setter Property="Template">
@@ -1875,9 +1924,11 @@
                                                             Value="{DynamicResource SurfaceAltBrush}"/>
                                                 </Trigger>
                                                 <Trigger Property="IsSelected" Value="True">
-                                                    <Setter TargetName="Row" Property="Background"
-                                                            Value="{DynamicResource SurfaceAltBrush}"/>
-                                                </Trigger>
+                                                        <Setter TargetName="Row" Property="Background"
+                                                                Value="{DynamicResource AccentBrush}"/>
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource TextOnAccentBrush}"/>
+                                                    </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Setter.Value>

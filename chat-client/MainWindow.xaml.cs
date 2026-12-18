@@ -1494,12 +1494,103 @@ public partial class MainWindow : Window
                 return message;
             }
 
-            element = VisualTreeHelper.GetParent(element);
+            // 消息文字是 Run（FrameworkContentElement，不是 Visual），
+            // 对它们调 VisualTreeHelper.GetParent 会直接抛异常、把程序带崩。
+            element = element switch
+            {
+                Visual or System.Windows.Media.Media3D.Visual3D => VisualTreeHelper.GetParent(element),
+                FrameworkContentElement content => content.Parent,
+                _ => null
+            };
         }
 
         return null;
     }
 
+    /// <summary>
+    /// 编辑这条消息。
+    /// 用户消息：改完把后面的对话全删掉再重新生成——不然上下文对不上。
+    /// 助手消息：只改文字，后面的对话保留。
+    /// </summary>
+    private async void EditMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_menuMessage is null || _busy)
+        {
+            return;
+        }
+
+        var message = _menuMessage;
+        var isUser = message.Role == MessageRole.User;
+        var isLast = _messages.LastOrDefault() == message;
+
+        if (isUser)
+        {
+            if (!isLast)
+            {
+                var answer = MessageBox.Show(
+                    Loc.Instance.T("EditWillRegenerate"),
+                    Loc.Instance.T("EditMessageTitle"),
+                    MessageBoxButton.OKCancel,
+                    MessageBoxImage.Warning,
+                    MessageBoxResult.Cancel);
+
+                if (answer != MessageBoxResult.OK)
+                {
+                    return;
+                }
+            }
+        }
+
+        DialogScrim.Visibility = Visibility.Visible;
+        string edited;
+        try
+        {
+            var dialog = new Dialogs.InputDialog(
+                Loc.Instance.T("EditMessageTitle"),
+                isUser ? Loc.Instance.T("EditWillRegenerate") : Loc.Instance.T("EditKeepNote"),
+                message.Text,
+                Loc.Instance.T("Save"),
+                multiline: true)
+            {
+                Owner = this
+            };
+
+            if (dialog.ShowDialog() != true)
+            {
+                return;
+            }
+
+            edited = dialog.Value;
+        }
+        finally
+        {
+            DialogScrim.Visibility = Visibility.Collapsed;
+        }
+
+        if (edited.Trim().Length == 0 || edited == message.Text)
+        {
+            return;
+        }
+
+        _db.UpdateMessageContent(message.Id, edited);
+        message.Text = edited;
+
+        if (!isUser)
+        {
+            // 助手消息：就地改完，不动别的
+            return;
+        }
+
+        // 用户消息：删掉它之后的对话，然后重新生成
+        _db.DeleteMessagesAfter(_chatId, message.Id);
+        var index = _messages.IndexOf(message);
+        while (_messages.Count > index + 1)
+        {
+            _messages.RemoveAt(_messages.Count - 1);
+        }
+
+        await GenerateReplyAsync();
+    }
     private void CopyMessage_Click(object sender, RoutedEventArgs e)
     {
         if (_menuMessage is null || string.IsNullOrEmpty(_menuMessage.Text))
@@ -1545,7 +1636,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void BranchMessage_Click(object sender, RoutedEventArgs e)
     {
-        if (_menuMessage is null || _card is null || string.IsNullOrEmpty(_menuMessage.Id))
+        // 正在生成时不分枝：那时消息还没落库，复制出来是半截的
+        if (_menuMessage is null || _card is null || string.IsNullOrEmpty(_menuMessage.Id) || _busy)
         {
             return;
         }
@@ -2780,8 +2872,32 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (WasJustClosed(ref _contextClosedAt))
+        {
+            return;
+        }
+
         BuildContextPanel();
-        ContextPopup.IsOpen = !ContextPopup.IsOpen;
+        ContextPopup.IsOpen = true;
+    }
+
+    private void ContextPopup_Closed(object? sender, EventArgs e) => _contextClosedAt = DateTime.UtcNow;
+
+    /// <summary>
+    /// 弹窗刚因为这次点击关掉了吗。
+    /// StaysOpen=false 的弹窗被点掉时，Click 会紧接着跑一次，
+    /// 光看 IsOpen 会误判成「用户要打开」，结果关了又开。
+    /// </summary>
+    private static bool WasJustClosed(ref DateTime closedAt)
+    {
+        var justClosed = DateTime.UtcNow - closedAt < TimeSpan.FromMilliseconds(250);
+        if (justClosed)
+        {
+            // 用过就作废，免得下一次点击也被吞掉
+            closedAt = DateTime.MinValue;
+        }
+
+        return justClosed;
     }
 
     /// <summary>
@@ -3891,6 +4007,7 @@ public partial class MainWindow : Window
             }
 
             _maximized = false;
+            UpdateMaximizeGlyph();
             return;
         }
 
@@ -3902,6 +4019,16 @@ public partial class MainWindow : Window
         Width = work.Width;
         Height = work.Height;
         _maximized = true;
+        UpdateMaximizeGlyph();
+    }
+
+    /// <summary>最大化时按钮显示「还原」图示（E923），否则显示「最大化」（E922）。</summary>
+    private void UpdateMaximizeGlyph()
+    {
+        if (MaximizeButton is not null)
+        {
+            MaximizeButton.Content = _maximized ? "\u2751" : "\u2750";
+        }
     }
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e)
@@ -3946,9 +4073,18 @@ public partial class MainWindow : Window
     /// <summary>点模型名：弹出两层菜单。</summary>
     private void ComposerModel_Click(object sender, RoutedEventArgs e)
     {
+        // StaysOpen=false 时，这一下点击会先把弹窗关掉，再触发 Click。
+        // 所以先看「是不是刚从关闭状态过来」，是就当成用户想收起。
+        if (WasJustClosed(ref _composerClosedAt))
+        {
+            return;
+        }
+
         ShowComposerRoot();
         ComposerPopup.IsOpen = true;
     }
+
+    private void ComposerPopup_Closed(object? sender, EventArgs e) => _composerClosedAt = DateTime.UtcNow;
 
     /// <summary>菜单首页：模型、推理等级两行。</summary>
     private void ShowComposerRoot()
@@ -5547,6 +5683,10 @@ public partial class MainWindow : Window
 
     private bool _loadingTts;
     private bool _loadingMemoryReasoning;
+
+    /// <summary>两个弹窗各自的「刚关掉」时刻。</summary>
+    private DateTime _composerClosedAt = DateTime.MinValue;
+    private DateTime _contextClosedAt = DateTime.MinValue;
     private bool _loadingModels;
 
     /// <summary>三块参数只显示当前引擎那一块。</summary>

@@ -3,8 +3,12 @@
 
     <!-- 浅色主题：白底、浅灰面板，用户气泡用很淡的蓝 -->
     <SolidColorBrush x:Key="BgBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="ChatBgBrush" Color="#FFFFFFFF"/>
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FFF7F8FA"/>
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FFEEF1F5"/>
+    <!-- 浅色下这些面板跟表面同色，保持不变 -->
+    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="ChatInputBrush" Color="#FFF7F8FA"/>
     <SolidColorBrush x:Key="BorderBrush" Color="#FFE1E5EA"/>
     <SolidColorBrush x:Key="TextBrush" Color="#FF12151A"/>
     <SolidColorBrush x:Key="MutedBrush" Color="#FF6B7280"/>

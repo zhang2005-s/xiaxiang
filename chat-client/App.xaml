@@ -18,6 +18,13 @@
             <Setter Property="FontSize" Value="14"/>
         </Style>
 
+        <!-- 列表项：默认前景跟着主题走。
+             不写这一条的话，未选中的 ListBoxItem 会退回系统黑字，
+             深色主题下就看不见了；选中态的模板触发器优先级更高，不受影响 -->
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="FontSize" Value="12"/>
@@ -109,7 +116,9 @@
 
         <!-- 聊天输入框：比设置里的更圆一点 -->
         <Style x:Key="ChatInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-            <Setter Property="Padding" Value="16,10"/>
+            <!-- 左边留白比右边小：光标贴近边框，不然看着像空了一大截 -->
+            <Setter Property="Padding" Value="10,10,16,10"/>
+            <Setter Property="Background" Value="{DynamicResource ChatInputBrush}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">

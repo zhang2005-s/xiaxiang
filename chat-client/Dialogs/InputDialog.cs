@@ -17,12 +17,12 @@ public class InputDialog : Window
 
     public string Value => _box.Text.Trim();
 
-    public InputDialog(string title, string label, string initial, string? confirmText = null)
+    public InputDialog(string title, string label, string initial, string? confirmText = null, bool multiline = false)
     {
         Title = title;
         AutomationProperties.SetName(this, title);
-        Width = 440;
-        Height = 210;
+        Width = multiline ? 560 : 440;
+        Height = multiline ? 420 : 210;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -90,7 +90,16 @@ public class InputDialog : Window
         labelText.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         body.Children.Add(labelText);
 
-        _box = new TextBox { Text = initial, MinHeight = 36 };
+        _box = new TextBox
+        {
+            Text = initial,
+            MinHeight = 36,
+            AcceptsReturn = multiline,
+            TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            VerticalContentAlignment = multiline ? VerticalAlignment.Top : VerticalAlignment.Center,
+            Height = multiline ? 260 : double.NaN,
+            VerticalScrollBarVisibility = multiline ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled
+        };
         body.Children.Add(_box);
         Grid.SetRow(body, 1);
         root.Children.Add(body);

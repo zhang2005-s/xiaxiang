@@ -558,7 +558,51 @@ public class Db
         cmd.ExecuteNonQuery();
     }
 
-    public List<(string Id, string Role, string Content, long CreatedAt, string Usage)> GetMessages(string chatId)
+    /// <summary>改一条消息的内容（编辑功能用）。</summary>
+    public void UpdateMessageContent(string messageId, string content)
+    {
+        using var conn = Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE messages SET content=$c WHERE id=$id;";
+        cmd.Parameters.AddWithValue("$c", content);
+        cmd.Parameters.AddWithValue("$id", messageId);
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// 删掉这条消息之后的所有消息（编辑后重新生成用）。
+    /// 按 created_at + rowid 排序，同一毫秒写入的也不会漏。
+    /// </summary>
+    public void DeleteMessagesAfter(string chatId, string messageId)
+    {
+        using var conn = Open();
+
+        long createdAt;
+        long rowId;
+        using (var find = conn.CreateCommand())
+        {
+            find.CommandText = "SELECT created_at, rowid FROM messages WHERE id=$id;";
+            find.Parameters.AddWithValue("$id", messageId);
+            using var reader = find.ExecuteReader();
+            if (!reader.Read())
+            {
+                return;
+            }
+
+            createdAt = reader.GetInt64(0);
+            rowId = reader.GetInt64(1);
+        }
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText =
+            "DELETE FROM messages WHERE chat_id=$c AND (created_at > $t OR (created_at = $t AND rowid > $r));";
+        cmd.Parameters.AddWithValue("$c", chatId);
+        cmd.Parameters.AddWithValue("$t", createdAt);
+        cmd.Parameters.AddWithValue("$r", rowId);
+        cmd.ExecuteNonQuery();
+    }
+
+public List<(string Id, string Role, string Content, long CreatedAt, string Usage)> GetMessages(string chatId)
     {
         var list = new List<(string, string, string, long, string)>();
         using var conn = Open();
@@ -606,21 +650,25 @@ public class Db
         using var conn = Open();
         using var tx = conn.BeginTransaction();
 
-        // 先找出要复制的范围：这条消息的 created_at 以及同一时刻的先后
+        // 找出分界：created_at 之外还要 rowid——
+        // 同一毫秒写入的几条消息 created_at 相同，只比时间会把目标之后的也复制过来
         long cutAt;
+        long cutRow;
         using (var find = conn.CreateCommand())
         {
             find.Transaction = tx;
-            find.CommandText = "SELECT created_at FROM messages WHERE id=$id;";
+            find.CommandText = "SELECT created_at, rowid FROM messages WHERE id=$id;";
             find.Parameters.AddWithValue("$id", upToMessageId);
-            var value = find.ExecuteScalar();
-            if (value is null || value is DBNull)
+            using var reader = find.ExecuteReader();
+            if (!reader.Read())
             {
+                reader.Close();
                 tx.Rollback();
                 return newChatId;
             }
 
-            cutAt = Convert.ToInt64(value);
+            cutAt = reader.GetInt64(0);
+            cutRow = reader.GetInt64(1);
         }
 
         using (var copy = conn.CreateCommand())
@@ -630,11 +678,12 @@ public class Db
 INSERT INTO messages (id, chat_id, role, content, parent_id, created_at, usage)
 SELECT lower(hex(randomblob(16))), $new, role, content, NULL, created_at, usage
 FROM messages
-WHERE chat_id = $src AND created_at <= $cut
-ORDER BY created_at;";
+WHERE chat_id = $src AND (created_at < $cut OR (created_at = $cut AND rowid <= $row))
+ORDER BY created_at, rowid;";
             copy.Parameters.AddWithValue("$new", newChatId);
             copy.Parameters.AddWithValue("$src", sourceChatId);
             copy.Parameters.AddWithValue("$cut", cutAt);
+            copy.Parameters.AddWithValue("$row", cutRow);
             copy.ExecuteNonQuery();
         }
 
